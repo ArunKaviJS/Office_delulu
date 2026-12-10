@@ -204,7 +204,7 @@ def login_admin(client: TestClient) -> str:
 
 
 def seed_8_participants(client: TestClient, campaign_id: str, csrf: str) -> List[Dict[str, Any]]:
-    letters = ["S", "E", "N", "I", "O", "R", "Q", "A"]
+    letters = ["S", "Q", "A"]
     created = []
     for idx, letter in enumerate(letters, start=1):
         resp = client.post(

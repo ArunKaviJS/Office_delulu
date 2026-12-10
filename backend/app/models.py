@@ -7,7 +7,7 @@ from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
-ALLOWED_LETTERS: tuple[str, ...] = ("S", "E", "N", "I", "O", "R", "Q", "A")
+ALLOWED_LETTERS: tuple[str, ...] = ("S", "Q", "A")
 
 InteractionType = Literal[
     "scratch_card",

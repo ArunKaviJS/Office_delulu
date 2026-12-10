@@ -213,10 +213,14 @@ class SecretSantaService:
             raise HTTPException(status_code=404, detail="Campaign not found.")
 
         existing = self.repo.list_participants(campaign_id)
-        if len(existing) >= 8:
+        max_participants = len(ALLOWED_LETTERS)
+        if len(existing) >= max_participants:
             raise HTTPException(
                 status_code=409,
-                detail="This campaign already has 8 participants (one for each letter of the mystery).",
+                detail=(
+                    f"This campaign already has {max_participants} participants "
+                    "(one for each letter of the mystery)."
+                ),
             )
 
         normalized_email = str(req.email).strip().lower()
@@ -522,7 +526,7 @@ class SecretSantaService:
         if not confirm_send:
             raise HTTPException(
                 status_code=400,
-                detail="Confirmation required before sending all 8 participant emails.",
+                detail=f"Confirmation required before sending all {len(ALLOWED_LETTERS)} participant emails.",
             )
         camp = self.repo.get_campaign(campaign_id)
         if not camp:
@@ -533,7 +537,7 @@ class SecretSantaService:
         if not readiness["participants_complete"]:
             raise HTTPException(
                 status_code=400,
-                detail="All 8 letters (S, E, N, I, O, R, Q, A) must be uniquely assigned before sending.",
+                detail=f"All {len(ALLOWED_LETTERS)} letters ({', '.join(ALLOWED_LETTERS)}) must be uniquely assigned before sending.",
             )
 
         access_token = self._acquire_token_or_http_error()
@@ -960,7 +964,7 @@ class SecretSantaService:
         )
         sqa_recipient = self._resolve_senior_qa_recipient(camp)
         participants_complete = (
-            len(participants) == 8
+            len(participants) == len(ALLOWED_LETTERS)
             and not missing_letters
             and not duplicate_letters
         )

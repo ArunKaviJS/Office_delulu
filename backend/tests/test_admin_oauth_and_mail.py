@@ -124,7 +124,7 @@ def test_graph_sendmail_retry_partial_failure_duplicate_guard_and_previews(
 
     # Verify previews use each participant's exact individual link & never leak SENIORQA
     previews = app_client.get(f"/api/admin/campaigns/{cid}/previews").json()
-    assert len(previews["participant_previews"]) == 8
+    assert len(previews["participant_previews"]) == 3
     for p, prev in zip(participants, previews["participant_previews"]):
         assert p["link_url"] == prev["link"]
         assert p["link_url"] in prev["html_body"]
@@ -143,7 +143,7 @@ def test_graph_sendmail_retry_partial_failure_duplicate_guard_and_previews(
     # Queue responses:
     # Participant 1: transient 429 then 202 success!
     # Participant 2: permanent 400 failure!
-    # Remaining 6 participants: 202 success!
+    # Participant 3: 202 success!
     mail_recorder["responses"] = [
         (429, {"error": {"code": "TooManyRequests", "message": "Slow down"}}, {"Retry-After": "1"}),
         (202, {}, {"request-id": "req-p1"}),
@@ -159,7 +159,7 @@ def test_graph_sendmail_retry_partial_failure_duplicate_guard_and_previews(
     body = send_res.json()
     assert body["campaign_status"] == "ready"  # because 1 participant failed
     statuses = [r["status"] for r in body["results"]]
-    assert statuses.count("sent") == 7
+    assert statuses.count("sent") == 2
     assert statuses.count("failed") == 1
 
     # Re-running bulk send attempts ONLY the failed participant (duplicate-send protection!)
@@ -172,7 +172,7 @@ def test_graph_sendmail_retry_partial_failure_duplicate_guard_and_previews(
     assert send_res_2.status_code == 200
     assert send_res_2.json()["campaign_status"] == "sent"
     assert len(mail_recorder["calls"]) == calls_before + 1
-    assert [r["status"] for r in send_res_2.json()["results"]].count("skipped_already_sent") == 7
+    assert [r["status"] for r in send_res_2.json()["results"]].count("skipped_already_sent") == 2
 
     # Send Senior QA final email separately
     sqa_res = app_client.post(

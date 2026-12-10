@@ -29,7 +29,7 @@ def test_participant_tokens_independence_refresh_and_secrecy(app_client, test_re
         assert len(db_doc["token_hash"]) == 64
 
     # Open in completely out-of-order sequence: A first, Q second, S last
-    order = [participants[7], participants[6], participants[0]]
+    order = [participants[2], participants[1], participants[0]]
     for p in order:
         tok = _extract_token(p["link_url"])
         res1 = app_client.get(f"/api/p/{tok}")

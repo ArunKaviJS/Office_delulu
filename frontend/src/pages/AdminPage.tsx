@@ -25,7 +25,7 @@ import type {
   ParticipantAdmin,
 } from "../types";
 
-const LETTERS = ["S", "E", "N", "I", "O", "R", "Q", "A"] as const;
+const LETTERS = ["S", "Q", "A"] as const;
 
 export const AdminPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -479,7 +479,7 @@ export const AdminPage: React.FC = () => {
                   {detail.campaign.is_test_mode ? "TEST CAMPAIGN" : "LIVE CAMPAIGN"}
                 </span>
                 <span className={`badge ${detail.readiness.participants_complete ? "badge-success" : "badge-warning"}`}>
-                  Participants: {detail.readiness.participant_count} / 8
+                  Participants: {detail.readiness.participant_count} / 3 (Live Test Branch)
                 </span>
                 {detail.readiness.missing_letters.length > 0 && (
                   <span className="badge badge-danger">
@@ -513,7 +513,7 @@ export const AdminPage: React.FC = () => {
                   onClick={() => setShowSendConfirm(true)}
                 >
                   <Send size={15} />
-                  Send All 8 Participant Emails
+                  Send All 3 Participant Emails
                 </button>
               </div>
             </div>
@@ -522,7 +522,7 @@ export const AdminPage: React.FC = () => {
           {/* Participant Form + Table */}
           <section className="mystery-card" style={{ marginBottom: 20 }}>
             <h2 className="font-display" style={{ margin: "0 0 14px", color: "var(--gold-bright)", fontSize: "1.25rem" }}>
-              {editingId ? "Edit Participant" : "Add Participant (8 Unique Letters)"}
+              {editingId ? "Edit Participant" : "Add Participant (3 Unique Test Letters: S, Q, A)"}
             </h2>
             <form onSubmit={handleSaveParticipant} className="grid-4" style={{ alignItems: "end", marginBottom: 18 }}>
               <div>
@@ -792,7 +792,7 @@ export const AdminPage: React.FC = () => {
                   {detail.participants.length === 0 && (
                     <tr>
                       <td colSpan={6} style={{ padding: 18, textAlign: "center", color: "var(--muted)" }}>
-                        No participants added yet. Add 8 colleagues with letters S, E, N, I, O, R, Q, A.
+                        No participants added yet. Add 3 colleagues with letters S, Q, A.
                       </td>
                     </tr>
                   )}
@@ -1100,7 +1100,7 @@ export const AdminPage: React.FC = () => {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Confirm sending all 8 participant emails"
+          aria-label="Confirm sending all 3 participant emails"
           style={{
             position: "fixed",
             inset: 0,
@@ -1121,7 +1121,7 @@ export const AdminPage: React.FC = () => {
             </div>
             <p style={{ color: "var(--muted)", lineHeight: 1.6 }}>
               This will send individual emails via your connected Outlook account to all{" "}
-              <strong>8 participants</strong> in <strong>{detail.campaign.name}</strong>.
+              <strong>3 participants</strong> in <strong>{detail.campaign.name}</strong>.
               Already-sent participants will be skipped automatically to avoid duplicates.
             </p>
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: 10, borderRadius: 10, background: "rgba(251,191,36,0.1)", marginBottom: 18, fontSize: "0.86rem" }}>
@@ -1147,13 +1147,13 @@ export const AdminPage: React.FC = () => {
                       text:
                         failedCount > 0
                           ? `Campaign send finished with ${failedCount} failure(s). Check delivery logs.`
-                          : "All 8 participant emails processed successfully.",
+                          : "All 3 participant emails processed successfully.",
                     });
                   });
                 }}
               >
                 <Send size={15} />
-                Yes, Send All 8 Emails
+                Yes, Send All 3 Emails
               </button>
             </div>
           </div>
