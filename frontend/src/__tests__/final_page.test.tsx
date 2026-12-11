@@ -5,7 +5,7 @@ import { FinalPage } from "../pages/FinalPage";
 import { api } from "../api";
 
 describe("7-Star Restaurant FinalPage", () => {
-  it("opens 7-star restaurant doors, dodges Non-Veg without upfront hint, shows Veg note, lifts food cover, and zooms editable letter", async () => {
+  it("runs door -> Veg/Non-Veg prank -> covered food -> 5..0 countdown -> movement-only torchlight finale", async () => {
     vi.useFakeTimers();
 
     vi.spyOn(api, "getFinal").mockResolvedValue({
@@ -35,7 +35,7 @@ describe("7-Star Restaurant FinalPage", () => {
       await Promise.resolve();
     });
 
-    // Stage 1: Outside 7-star restaurant
+    // Stage 1: Outside 7-star restaurant -> Open the Door
     expect(screen.getByText(/VIP Reservation for Sathish Kumar/i)).toBeInTheDocument();
     expect(screen.getByText(/Welcome to The Taj Mahal Palace/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Open the Door$/i }));
@@ -50,7 +50,6 @@ describe("7-Star Restaurant FinalPage", () => {
     const vegBtn = screen.getByRole("button", { name: /^🌿 Veg$/i });
     const nonVegBtn = screen.getByRole("button", { name: /^🍖 Non-Veg$/i });
 
-    // Non-Veg dodges & does not open the table
     fireEvent.pointerEnter(nonVegBtn);
     fireEvent.click(nonVegBtn);
     expect(screen.queryByText(/Sorry for That/i)).not.toBeInTheDocument();
@@ -59,17 +58,41 @@ describe("7-Star Restaurant FinalPage", () => {
     fireEvent.click(vegBtn);
     expect(screen.getByText(/Sorry for That — You Have Chosen Veg!/i)).toBeInTheDocument();
 
-    // Stage 4: Open Covered Food -> zoomed letter with editable text
+    // Stage 4: Open Covered Food -> Countdown 5..0
     fireEvent.click(screen.getByRole("button", { name: /^Open Covered Food$/i }));
     await act(async () => {
-      vi.advanceTimersByTime(800);
+      vi.advanceTimersByTime(700);
       await Promise.resolve();
     });
 
+    expect(screen.getByTestId("countdown-number")).toHaveTextContent("5");
+    for (const expected of ["4", "3", "2", "1", "0"]) {
+      act(() => {
+        vi.advanceTimersByTime(950);
+      });
+      expect(screen.getByTestId("countdown-number")).toHaveTextContent(expected);
+    }
+
+    // After 0 -> Full-screen pitch-black torchlight stage with hint
+    act(() => {
+      vi.advanceTimersByTime(700);
+    });
+    const torchStage = screen.getByTestId("torch-stage");
+    expect(torchStage).toHaveAttribute("data-torch-active", "false");
+    expect(screen.getByText(/Keep moving your mouse/i)).toBeInTheDocument();
     expect(screen.getByText("Chef's Final Surprise")).toBeInTheDocument();
     expect(
       screen.getByText("Your custom editable final surprise message appears right here!")
     ).toBeInTheDocument();
+
+    // Moving cursor activates torchlight, stopping turns it back off
+    fireEvent.pointerMove(torchStage, { clientX: 250, clientY: 300 });
+    expect(torchStage).toHaveAttribute("data-torch-active", "true");
+
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(torchStage).toHaveAttribute("data-torch-active", "false");
 
     vi.useRealTimers();
     vi.restoreAllMocks();
