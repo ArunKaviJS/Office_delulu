@@ -1,20 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import { RotateCcw, Sparkles, UtensilsCrossed } from "lucide-react";
+import { DoorOpen, RotateCcw, Sparkles, UtensilsCrossed } from "lucide-react";
 import { api, ApiError } from "../api";
 import { SoundToggle } from "../components/SoundToggle";
 import type { PublicFinalData } from "../types";
 import { playChime } from "../utils/sound";
 
-type SceneStage = "entrance" | "doors_opening" | "table" | "letter_zoomed";
+type SceneStage = "outside" | "entering" | "menu" | "table" | "letter_zoomed";
 
-const MOCK_QUIPS = [
-  "Nice try! Chef strictly forbids Non-Veg tonight!",
-  "Too slow! Cursor cannot catch the Non-Veg button!",
-  "Nope! Only green vibes behind this door!",
-  "Error 404: Non-Veg ran away from the menu!",
-  "Quit chasing me and click Veg already!",
-  "QA warning: Non-Veg button failed clickability check!",
+const CHEEKY_REACTIONS = [
+  "Wait... did that menu option just slide away?",
+  "Hmm, Non-Veg seems strangely elusive tonight...",
+  "The chef insists you take another look at the left button!",
+  "Almost had it! Looks like destiny is pointing left...",
 ];
 
 export const FinalPage: React.FC = () => {
@@ -24,15 +22,15 @@ export const FinalPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(false);
 
-  const [stage, setStage] = useState<SceneStage>("entrance");
+  const [stage, setStage] = useState<SceneStage>("outside");
   const [clocheLifted, setClocheLifted] = useState(false);
   const [letterCloser, setLetterCloser] = useState(false);
 
-  // Runaway Non-Veg button state
+  // Runaway Non-Veg button state (looks completely normal until cursor nears it)
   const arenaRef = useRef<HTMLDivElement | null>(null);
   const nonVegRef = useRef<HTMLButtonElement | null>(null);
   const [nonVegPos, setNonVegPos] = useState<{ x: number; y: number } | null>(null);
-  const [mockIndex, setMockIndex] = useState(-1);
+  const [dodgeCount, setDodgeCount] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -69,13 +67,13 @@ export const FinalPage: React.FC = () => {
     const arena = arenaRef.current;
     const btn = nonVegRef.current;
     if (!arena || !btn) {
-      setMockIndex((prev) => (prev + 1) % MOCK_QUIPS.length);
+      setDodgeCount((c) => c + 1);
       return;
     }
 
     const arenaRect = arena.getBoundingClientRect();
-    const btnW = btn.offsetWidth || 130;
-    const btnH = btn.offsetHeight || 46;
+    const btnW = btn.offsetWidth || 138;
+    const btnH = btn.offsetHeight || 48;
     const pad = 12;
     const maxX = Math.max(pad, arenaRect.width - btnW - pad);
     const maxY = Math.max(pad, arenaRect.height - btnH - pad);
@@ -84,8 +82,7 @@ export const FinalPage: React.FC = () => {
     let bestY = pad;
     let bestDist = -1;
 
-    // Pick a candidate spot far from the current pointer
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 12; i++) {
       const cx = pad + Math.random() * Math.max(1, maxX - pad);
       const cy = pad + Math.random() * Math.max(1, maxY - pad);
       if (pointerX !== undefined && pointerY !== undefined) {
@@ -107,11 +104,11 @@ export const FinalPage: React.FC = () => {
     }
 
     setNonVegPos({ x: Math.round(bestX), y: Math.round(bestY) });
-    setMockIndex((prev) => (prev + 1) % MOCK_QUIPS.length);
+    setDodgeCount((c) => c + 1);
   }, []);
 
   const handleArenaPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (stage !== "entrance") return;
+    if (stage !== "menu") return;
     const btn = nonVegRef.current;
     if (!btn) return;
     const rect = btn.getBoundingClientRect();
@@ -123,18 +120,23 @@ export const FinalPage: React.FC = () => {
     }
   };
 
-  const handleChooseVeg = () => {
+  const handleEnterRestaurant = () => {
     playChime(soundEnabled, "step");
-    setStage("doors_opening");
+    setStage("entering");
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     setTimeout(
       () => {
-        setStage("table");
+        setStage("menu");
       },
-      prefersReduced ? 100 : 1050
+      prefersReduced ? 100 : 1100
     );
+  };
+
+  const handleChooseVeg = () => {
+    playChime(soundEnabled, "step");
+    setStage("table");
   };
 
   const handleLiftCover = async () => {
@@ -163,18 +165,18 @@ export const FinalPage: React.FC = () => {
   };
 
   const replayExperience = () => {
-    setStage("entrance");
+    setStage("outside");
     setClocheLifted(false);
     setLetterCloser(false);
     setNonVegPos(null);
-    setMockIndex(-1);
+    setDodgeCount(0);
   };
 
   if (loading) {
     return (
       <main className="mystery-container">
         <div className="mystery-card" style={{ maxWidth: 680, margin: "48px auto", textAlign: "center" }}>
-          <p style={{ color: "var(--muted)" }}>Setting your private holiday table...</p>
+          <p style={{ color: "var(--muted)" }}>Arriving at your 7-star holiday reservation...</p>
         </div>
       </main>
     );
@@ -200,7 +202,7 @@ export const FinalPage: React.FC = () => {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
         <span className="badge badge-gold">
           <UtensilsCrossed size={14} />
-          Le Mystère Noël Bistro
+          ★★★★★★★ Le Palais Noël
         </span>
         <SoundToggle enabled={soundEnabled} onToggle={() => setSoundEnabled((v) => !v)} />
       </div>
@@ -213,9 +215,9 @@ export const FinalPage: React.FC = () => {
           padding: "34px 24px",
           textAlign: "center",
           background:
-            "radial-gradient(circle at top center, rgba(64, 34, 24, 0.92) 0%, rgba(12, 16, 30, 0.97) 75%)",
-          borderColor: "rgba(212, 175, 55, 0.5)",
-          boxShadow: "0 28px 80px rgba(0, 0, 0, 0.7), 0 0 60px rgba(212, 175, 55, 0.14)",
+            "radial-gradient(circle at top center, rgba(68, 36, 22, 0.94) 0%, rgba(11, 15, 29, 0.98) 76%)",
+          borderColor: "rgba(212, 175, 55, 0.55)",
+          boxShadow: "0 28px 80px rgba(0, 0, 0, 0.72), 0 0 60px rgba(212, 175, 55, 0.16)",
         }}
       >
         <p
@@ -227,40 +229,167 @@ export const FinalPage: React.FC = () => {
             margin: "0 0 8px",
           }}
         >
-          Reserved Table for {data.recipient_name} &amp; Team
+          VIP Reservation for {data.recipient_name} &amp; Team
         </p>
 
-        {/* STAGE 1: Restaurant Entrance — Veg vs Runaway Non-Veg */}
-        {stage === "entrance" && (
+        {/* STAGE 1: Outside 7-Star Restaurant Entrance + Road */}
+        {(stage === "outside" || stage === "entering") && (
+          <div>
+            <h1
+              className="font-display"
+              style={{ fontSize: "clamp(1.6rem, 4vw, 2.4rem)", color: "var(--gold-bright)", margin: "0 0 10px" }}
+            >
+              {stage === "entering" ? "Stepping Inside Le Palais Noël..." : "Welcome to Le Palais Noël"}
+            </h1>
+            <p style={{ color: "var(--muted)", maxWidth: 500, margin: "0 auto 22px", lineHeight: 1.6 }}>
+              {stage === "entering"
+                ? "The grand golden doors swing wide as candlelight greets you inside..."
+                : "You arrive along the glowing red carpet before a grand 7-star Christmas restaurant."}
+            </p>
+
+            {/* 7-Star Restaurant Facade + Red Carpet Road + Opening Doors */}
+            <div
+              style={{
+                width: "min(390px, 100%)",
+                height: 255,
+                margin: "0 auto 24px",
+                borderRadius: "150px 150px 14px 14px",
+                border: "3px solid var(--gold)",
+                background:
+                  "radial-gradient(circle at 50% 42%, #fef08a 0%, #92400e 42%, #1a1010 100%)",
+                position: "relative",
+                overflow: "hidden",
+                boxShadow: "0 0 55px rgba(245, 223, 150, 0.3)",
+                transform: stage === "entering" ? "scale(1.06)" : "scale(1)",
+                transition: "transform 1s ease-in-out",
+              }}
+            >
+              {/* 7 stars arch */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  top: 16,
+                  left: 0,
+                  right: 0,
+                  color: "#fde68a",
+                  fontSize: "0.85rem",
+                  letterSpacing: 6,
+                  zIndex: 4,
+                  textShadow: "0 2px 8px rgba(0,0,0,0.8)",
+                }}
+              >
+                ★ ★ ★ ★ ★ ★ ★
+              </div>
+
+              {/* Warm interior chandelier glow */}
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: "#fffbeb",
+                  fontFamily: "var(--font-display)",
+                  fontSize: "1.15rem",
+                  fontWeight: 700,
+                }}
+              >
+                <span>7-Star Christmas Dining</span>
+              </div>
+
+              {/* Red carpet road at bottom */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  bottom: 0,
+                  left: "50%",
+                  transform: "translateX(-50%)",
+                  width: 110,
+                  height: 44,
+                  background: "linear-gradient(180deg, #991b1b, #450a0a)",
+                  clipPath: "polygon(22% 0, 78% 0, 100% 100%, 0 100%)",
+                  borderTop: "1px solid var(--gold)",
+                  zIndex: 3,
+                }}
+              />
+
+              {/* Left & Right glass/gold doors */}
+              <div
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  bottom: 0,
+                  left: 0,
+                  width: "50%",
+                  background: "linear-gradient(135deg, #4b1d1d 0%, #1c0c10 100%)",
+                  borderRight: "2px solid var(--gold)",
+                  transform: stage === "entering" ? "translateX(-92%)" : "translateX(0)",
+                  transition: "transform 0.95s ease-in-out",
+                  zIndex: 2,
+                }}
+              />
+              <div
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  bottom: 0,
+                  right: 0,
+                  width: "50%",
+                  background: "linear-gradient(225deg, #4b1d1d 0%, #1c0c10 100%)",
+                  borderLeft: "2px solid var(--gold)",
+                  transform: stage === "entering" ? "translateX(92%)" : "translateX(0)",
+                  transition: "transform 0.95s ease-in-out",
+                  zIndex: 2,
+                }}
+              />
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-gold"
+              style={{ padding: "14px 28px", fontSize: "1.04rem" }}
+              onClick={handleEnterRestaurant}
+              disabled={stage === "entering"}
+            >
+              <DoorOpen size={19} />
+              {stage === "entering" ? "Opening Doors..." : "Enter the 7-Star Restaurant"}
+            </button>
+          </div>
+        )}
+
+        {/* STAGE 2: Inside Restaurant — Veg or Non-Veg (no spoiler hint!) */}
+        {stage === "menu" && (
           <div>
             <h1
               className="font-display"
               style={{ fontSize: "clamp(1.6rem, 4vw, 2.35rem)", color: "var(--gold-bright)", margin: "0 0 10px" }}
             >
-              Welcome to the Christmas Bistro
+              Good Evening — Veg or Non-Veg?
             </h1>
-            <p style={{ color: "var(--muted)", maxWidth: 500, margin: "0 auto 18px", lineHeight: 1.6 }}>
-              Before our maître d&apos; opens the dining room doors, please select tonight&apos;s
-              course preference:
+            <p style={{ color: "var(--muted)", maxWidth: 500, margin: "0 auto 14px", lineHeight: 1.6 }}>
+              Before our chef serves your private table, select tonight&apos;s dining preference:
             </p>
 
-            {/* Funny mocking message */}
+            {/* Only appears after the user actually chases Non-Veg */}
             <div
               aria-live="polite"
               style={{
-                minHeight: 28,
+                minHeight: 26,
                 marginBottom: 12,
-                color: mockIndex >= 0 ? "#fde68a" : "var(--muted)",
-                fontWeight: mockIndex >= 0 ? 600 : 400,
-                fontSize: "0.95rem",
+                color: "#fde68a",
+                fontWeight: 500,
+                fontSize: "0.94rem",
               }}
             >
-              {mockIndex >= 0
-                ? MOCK_QUIPS[mockIndex]
-                : "Choose wisely — the chef is watching!"}
+              {dodgeCount > 0
+                ? CHEEKY_REACTIONS[(dodgeCount - 1) % CHEEKY_REACTIONS.length]
+                : ""}
             </div>
 
-            {/* Interactive Arena for Veg & Runaway Non-Veg */}
             <div
               ref={arenaRef}
               onPointerMove={handleArenaPointerMove}
@@ -268,7 +397,7 @@ export const FinalPage: React.FC = () => {
                 position: "relative",
                 minHeight: 210,
                 borderRadius: 16,
-                border: "1px dashed rgba(212, 175, 55, 0.35)",
+                border: "1px solid rgba(212, 175, 55, 0.3)",
                 background: "rgba(8, 12, 22, 0.62)",
                 display: "flex",
                 alignItems: "center",
@@ -285,7 +414,7 @@ export const FinalPage: React.FC = () => {
                   padding: "14px 32px",
                   fontSize: "1.08rem",
                   border: "2px solid var(--gold)",
-                  boxShadow: "0 0 24px rgba(30, 98, 70, 0.6)",
+                  boxShadow: "0 0 24px rgba(30, 98, 70, 0.55)",
                   zIndex: 2,
                 }}
                 onClick={handleChooseVeg}
@@ -297,7 +426,6 @@ export const FinalPage: React.FC = () => {
                 ref={nonVegRef}
                 type="button"
                 tabIndex={-1}
-                aria-disabled="true"
                 className="btn btn-crimson"
                 onPointerEnter={(e) => dodgeNonVeg(e.clientX, e.clientY)}
                 onPointerDown={(e) => {
@@ -317,16 +445,14 @@ export const FinalPage: React.FC = () => {
                         top: nonVegPos.y,
                         padding: "14px 28px",
                         fontSize: "1.05rem",
-                        transition: "left 0.16s ease-out, top 0.16s ease-out",
+                        transition: "left 0.15s ease-out, top 0.15s ease-out",
                         zIndex: 3,
-                        cursor: "not-allowed",
                       }
                     : {
                         padding: "14px 28px",
                         fontSize: "1.05rem",
-                        transition: "left 0.16s ease-out, top 0.16s ease-out",
+                        transition: "left 0.15s ease-out, top 0.15s ease-out",
                         zIndex: 3,
-                        cursor: "not-allowed",
                       }
                 }
               >
@@ -336,86 +462,21 @@ export const FinalPage: React.FC = () => {
           </div>
         )}
 
-        {/* STAGE 2: Restaurant Doors Swinging Open */}
-        {stage === "doors_opening" && (
-          <div>
-            <h1 className="font-display" style={{ color: "var(--gold-bright)", margin: "0 0 18px" }}>
-              Excellent Choice — Stepping Inside...
-            </h1>
-            <div
-              style={{
-                width: "min(360px, 100%)",
-                height: 240,
-                margin: "0 auto",
-                borderRadius: "140px 140px 10px 10px",
-                border: "3px solid var(--gold)",
-                background: "radial-gradient(circle, #fde68a 0%, #92400e 45%, #1f120b 100%)",
-                position: "relative",
-                overflow: "hidden",
-                boxShadow: "0 0 50px rgba(245, 223, 150, 0.35)",
-              }}
-            >
-              <div
-                style={{
-                  position: "absolute",
-                  top: 0,
-                  bottom: 0,
-                  left: 0,
-                  width: "50%",
-                  background: "linear-gradient(135deg, #4b1d1d, #240d0d)",
-                  borderRight: "2px solid var(--gold)",
-                  transform: "translateX(-90%)",
-                  transition: "transform 0.9s ease-in-out",
-                }}
-              />
-              <div
-                style={{
-                  position: "absolute",
-                  top: 0,
-                  bottom: 0,
-                  right: 0,
-                  width: "50%",
-                  background: "linear-gradient(225deg, #4b1d1d, #240d0d)",
-                  borderLeft: "2px solid var(--gold)",
-                  transform: "translateX(90%)",
-                  transition: "transform 0.9s ease-in-out",
-                }}
-              />
-              <div
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: "#fffbeb",
-                  fontFamily: "var(--font-display)",
-                  fontSize: "1.25rem",
-                  fontWeight: 700,
-                }}
-              >
-                Welcome to Your Table ★
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* STAGE 3: Inside the Restaurant — Silver Food Cover (Cloche) */}
+        {/* STAGE 3: Chose Veg -> Funny note + Covered Food (Silver Cloche) */}
         {stage === "table" && (
           <div>
             <h1 className="font-display" style={{ color: "var(--gold-bright)", margin: "0 0 10px" }}>
-              Your Festive Table Awaits
+              Sorry for That — You Have Chosen Veg!
             </h1>
-            <p style={{ color: "var(--muted)", margin: "0 auto 24px", maxWidth: 480 }}>
-              Candlelight flickers across the dining room. Lift the silver food cover on your plate
-              to reveal what sits underneath.
+            <p style={{ color: "var(--muted)", margin: "0 auto 24px", maxWidth: 490, lineHeight: 1.6 }}>
+              Your candlelit 7-star table is served. Now open the covered food dish to see what
+              waits underneath!
             </p>
 
-            {/* Dining table + Silver Cloche */}
             <div
               role="button"
               tabIndex={0}
-              aria-label="Lift silver food cover"
+              aria-label="Lift silver cloche dish"
               onClick={handleLiftCover}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -440,7 +501,7 @@ export const FinalPage: React.FC = () => {
                 overflow: "hidden",
               }}
             >
-              {/* Candle glow dots */}
+              {/* Candlelight */}
               <div
                 aria-hidden="true"
                 style={{
@@ -468,10 +529,10 @@ export const FinalPage: React.FC = () => {
                 }}
               />
 
-              {/* Small letter resting on plate */}
+              {/* Small letter resting on the plate */}
               <div
                 style={{
-                  width: 110,
+                  width: 112,
                   height: 66,
                   borderRadius: 6,
                   background: "linear-gradient(180deg, #faf3e0, #e6d3a7)",
@@ -491,7 +552,7 @@ export const FinalPage: React.FC = () => {
                 ★ LETTER ★
               </div>
 
-              {/* Silver Dome Cloche */}
+              {/* Silver Dome Cover */}
               <div
                 style={{
                   width: 196,
@@ -508,7 +569,6 @@ export const FinalPage: React.FC = () => {
                   boxShadow: "0 14px 28px rgba(0,0,0,0.55)",
                 }}
               >
-                {/* Handle knob */}
                 <div
                   style={{
                     width: 22,
@@ -545,12 +605,12 @@ export const FinalPage: React.FC = () => {
               disabled={clocheLifted}
             >
               <Sparkles size={18} />
-              {clocheLifted ? "Revealing Letter..." : "Open Food Cover"}
+              {clocheLifted ? "Opening Covered Food..." : "Open Covered Food"}
             </button>
           </div>
         )}
 
-        {/* STAGE 4: Letter Zooms Closer with Admin-Editable Text */}
+        {/* STAGE 4: Letter Zooms Closer with Final Surprise Text */}
         {stage === "letter_zoomed" && (
           <div>
             <div
@@ -612,10 +672,10 @@ export const FinalPage: React.FC = () => {
             </div>
 
             <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
-              <span className="badge badge-success">Mystery Unlocked</span>
+              <span className="badge badge-success">Final Surprise Revealed</span>
               <button type="button" className="btn btn-ghost btn-sm" onClick={replayExperience}>
                 <RotateCcw size={14} />
-                Replay Bistro Surprise
+                Replay 7-Star Entrance
               </button>
             </div>
           </div>
