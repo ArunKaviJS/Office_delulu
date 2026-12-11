@@ -197,7 +197,7 @@ export const FinalPage: React.FC = () => {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
         <span className="badge badge-gold">
           <UtensilsCrossed size={14} />
-          ★★★★★★★ Le Palais Noël
+          ★★★★★★★ The Taj Mahal Palace
         </span>
         <SoundToggle enabled={soundEnabled} onToggle={() => setSoundEnabled((v) => !v)} />
       </div>
@@ -234,7 +234,7 @@ export const FinalPage: React.FC = () => {
               className="font-display"
               style={{ fontSize: "clamp(1.6rem, 4vw, 2.4rem)", color: "var(--gold-bright)", margin: "0 0 10px" }}
             >
-              {stage === "entering" ? "Stepping Inside Le Palais Noël..." : "Welcome to Le Palais Noël"}
+              {stage === "entering" ? "Stepping Inside The Taj Mahal Palace..." : "Welcome to The Taj Mahal Palace"}
             </h1>
             <p style={{ color: "var(--muted)", maxWidth: 500, margin: "0 auto 22px", lineHeight: 1.6 }}>
               {stage === "entering"
