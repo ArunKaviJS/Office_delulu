@@ -73,4 +73,30 @@ describe("7-Star Restaurant FinalPage", () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
+
+  it("still starts at the 7-star restaurant entrance even if previously revealed", async () => {
+    vi.spyOn(api, "getFinal").mockResolvedValue({
+      recipient_name: "Senior QA",
+      title: "Chef's Final Surprise",
+      message: "Surprise text!",
+      revealed: true,
+      revealed_at: "2026-12-11T12:00:00Z",
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/final/test-token-123"]}>
+        <Routes>
+          <Route path="/final/:token" element={<FinalPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText(/Welcome to Le Palais Noël/i)).toBeInTheDocument();
+    expect(screen.queryByText("Surprise text!")).not.toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
 });
