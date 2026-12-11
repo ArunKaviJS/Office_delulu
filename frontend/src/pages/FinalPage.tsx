@@ -40,11 +40,6 @@ export const FinalPage: React.FC = () => {
       .then((res) => {
         if (!active) return;
         setData(res);
-        if (res.revealed) {
-          setStage("letter_zoomed");
-          setClocheLifted(true);
-          setLetterCloser(true);
-        }
       })
       .catch((err) => {
         if (active) {
