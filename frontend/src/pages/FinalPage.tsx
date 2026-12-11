@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import { DoorOpen, RotateCcw, Sparkles, UtensilsCrossed } from "lucide-react";
+import { DoorOpen, Flashlight, RotateCcw, Sparkles, UtensilsCrossed } from "lucide-react";
 import { api, ApiError } from "../api";
 import { SoundToggle } from "../components/SoundToggle";
 import type { PublicFinalData } from "../types";
 import { playChime } from "../utils/sound";
 
-type SceneStage = "outside" | "entering" | "menu" | "table" | "letter_zoomed";
+type SceneStage = "outside" | "entering" | "menu" | "table" | "countdown" | "torch";
 
 const CHEEKY_REACTIONS = [
   "Wait... did that menu option just slide away?",
@@ -24,7 +24,12 @@ export const FinalPage: React.FC = () => {
 
   const [stage, setStage] = useState<SceneStage>("outside");
   const [clocheLifted, setClocheLifted] = useState(false);
-  const [letterCloser, setLetterCloser] = useState(false);
+  const [countdown, setCountdown] = useState<number>(5);
+
+  // Motion-only torchlight state for the pitch-black finale
+  const [torchPos, setTorchPos] = useState<{ x: number; y: number } | null>(null);
+  const [torchActive, setTorchActive] = useState(false);
+  const torchTimerRef = useRef<number | null>(null);
 
   // Runaway Non-Veg button state (looks completely normal until cursor nears it)
   const arenaRef = useRef<HTMLDivElement | null>(null);
@@ -57,6 +62,36 @@ export const FinalPage: React.FC = () => {
       active = false;
     };
   }, [token]);
+
+  // Countdown effect: 5 -> 4 -> 3 -> 2 -> 1 -> 0 -> pitch-black torchlight
+  useEffect(() => {
+    if (stage !== "countdown") return;
+
+    if (countdown <= 0) {
+      const doneTimer = window.setTimeout(() => {
+        playChime(soundEnabled, "fanfare");
+        setTorchActive(false);
+        setTorchPos(null);
+        setStage("torch");
+      }, 650);
+      return () => window.clearTimeout(doneTimer);
+    }
+
+    const tickTimer = window.setTimeout(() => {
+      playChime(soundEnabled, "step");
+      setCountdown((c) => c - 1);
+    }, 950);
+    return () => window.clearTimeout(tickTimer);
+  }, [stage, countdown, soundEnabled]);
+
+  // Clean up torch idle timer on unmount
+  useEffect(() => {
+    return () => {
+      if (torchTimerRef.current !== null) {
+        window.clearTimeout(torchTimerRef.current);
+      }
+    };
+  }, []);
 
   const dodgeNonVeg = useCallback((pointerX?: number, pointerY?: number) => {
     const arena = arenaRef.current;
@@ -138,7 +173,7 @@ export const FinalPage: React.FC = () => {
   const handleLiftCover = async () => {
     if (clocheLifted) return;
     setClocheLifted(true);
-    playChime(soundEnabled, "fanfare");
+    playChime(soundEnabled, "step");
 
     const prefersReduced =
       typeof window !== "undefined" &&
@@ -146,8 +181,8 @@ export const FinalPage: React.FC = () => {
 
     setTimeout(
       () => {
-        setStage("letter_zoomed");
-        setTimeout(() => setLetterCloser(true), 40);
+        setCountdown(5);
+        setStage("countdown");
       },
       prefersReduced ? 80 : 650
     );
@@ -160,10 +195,27 @@ export const FinalPage: React.FC = () => {
     }
   };
 
+  const handleTorchMove = (clientX: number, clientY: number) => {
+    setTorchPos({ x: clientX, y: clientY });
+    setTorchActive(true);
+    if (torchTimerRef.current !== null) {
+      window.clearTimeout(torchTimerRef.current);
+    }
+    // Torchlight turns off as soon as cursor stops moving
+    torchTimerRef.current = window.setTimeout(() => {
+      setTorchActive(false);
+    }, 340);
+  };
+
   const replayExperience = () => {
+    if (torchTimerRef.current !== null) {
+      window.clearTimeout(torchTimerRef.current);
+    }
     setStage("outside");
     setClocheLifted(false);
-    setLetterCloser(false);
+    setCountdown(5);
+    setTorchActive(false);
+    setTorchPos(null);
     setNonVegPos(null);
     setDodgeCount(0);
   };
@@ -190,6 +242,157 @@ export const FinalPage: React.FC = () => {
           </p>
         </div>
       </main>
+    );
+  }
+
+  // STAGE 5: Pitch-Black Full-Screen Torchlight Mode (lights up ONLY while cursor moves)
+  if (stage === "torch") {
+    const darknessBackground =
+      torchActive && torchPos
+        ? `radial-gradient(circle 185px at ${torchPos.x}px ${torchPos.y}px, rgba(255, 240, 190, 0.06) 0%, rgba(0, 0, 0, 0.45) 52%, rgba(0, 0, 0, 0.985) 86%, #000000 100%)`
+        : "#000000";
+
+    return (
+      <div
+        data-testid="torch-stage"
+        data-torch-active={torchActive ? "true" : "false"}
+        onPointerMove={(e) => handleTorchMove(e.clientX, e.clientY)}
+        onTouchMove={(e) => {
+          const touch = e.touches[0];
+          if (touch) handleTorchMove(touch.clientX, touch.clientY);
+        }}
+        style={{
+          position: "fixed",
+          inset: 0,
+          zIndex: 60,
+          background: "#000000",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 20,
+          overflow: "hidden",
+          cursor: "crosshair",
+          userSelect: "none",
+        }}
+      >
+        {/* Hidden Surprise Letter underneath darkness */}
+        <div
+          style={{
+            width: "100%",
+            maxWidth: 860,
+            padding: "clamp(28px, 4.5vw, 56px)",
+            borderRadius: 20,
+            background: "linear-gradient(180deg, #fbf4e2 0%, #efe0be 100%)",
+            color: "#221810",
+            border: "3px solid #c9a13b",
+            textAlign: "center",
+          }}
+        >
+          <div
+            style={{
+              width: 60,
+              height: 60,
+              margin: "0 auto 18px",
+              borderRadius: "50%",
+              background: "radial-gradient(circle at 30% 30%, #b92b34, #6e1219)",
+              border: "2px solid #d4af37",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              color: "#f5df96",
+              fontFamily: "var(--font-display)",
+              fontSize: "1.35rem",
+              fontWeight: 800,
+            }}
+          >
+            ★
+          </div>
+
+          <h1
+            className="font-display"
+            style={{
+              margin: "0 0 20px",
+              fontSize: "clamp(1.65rem, 4vw, 2.45rem)",
+              color: "#7e1922",
+            }}
+          >
+            {data.title}
+          </h1>
+
+          <div
+            style={{
+              fontSize: "clamp(1.12rem, 2.2vw, 1.4rem)",
+              lineHeight: 1.8,
+              whiteSpace: "pre-wrap",
+              color: "#2b2117",
+              fontWeight: 500,
+            }}
+          >
+            {data.message}
+          </div>
+        </div>
+
+        {/* Pitch-Black Darkness Overlay with Moving Torch Spotlight */}
+        <div
+          aria-hidden="true"
+          style={{
+            position: "fixed",
+            inset: 0,
+            pointerEvents: "none",
+            background: darknessBackground,
+            transition: torchActive ? "none" : "background 0.28s ease",
+            zIndex: 62,
+          }}
+        />
+
+        {/* Visible Hint Banner & Subtle Replay Control above Darkness */}
+        <div
+          style={{
+            position: "fixed",
+            top: 16,
+            left: 16,
+            right: 16,
+            zIndex: 65,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 12,
+            flexWrap: "wrap",
+            pointerEvents: "none",
+          }}
+        >
+          <div
+            role="status"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "8px 14px",
+              borderRadius: 999,
+              background: "rgba(18, 22, 34, 0.78)",
+              border: "1px solid rgba(245, 223, 150, 0.38)",
+              color: "#f5df96",
+              fontSize: "0.86rem",
+            }}
+          >
+            <Flashlight size={16} />
+            <span>
+              Hint: The lights went out! Keep moving your mouse (or finger) to shine your torchlight — stop moving and it turns black.
+            </span>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            style={{ pointerEvents: "auto", opacity: 0.75 }}
+            onClick={replayExperience}
+          >
+            <RotateCcw size={14} />
+            Replay
+          </button>
+        </div>
+      </div>
     );
   }
 
@@ -343,7 +546,6 @@ export const FinalPage: React.FC = () => {
                   zIndex: 2,
                 }}
               >
-                {/* Ornate brass door handle */}
                 <div
                   style={{
                     position: "absolute",
@@ -374,7 +576,6 @@ export const FinalPage: React.FC = () => {
                   zIndex: 2,
                 }}
               >
-                {/* Ornate brass door handle */}
                 <div
                   style={{
                     position: "absolute",
@@ -658,76 +859,26 @@ export const FinalPage: React.FC = () => {
           </div>
         )}
 
-        {/* STAGE 4: Full-Screen Zoomed Letter with Final Surprise Text */}
-        {stage === "letter_zoomed" && (
-          <div style={{ width: "100%" }}>
+        {/* STAGE 4: Countdown 5 -> 4 -> 3 -> 2 -> 1 -> 0 */}
+        {stage === "countdown" && (
+          <div style={{ padding: "24px 12px" }}>
+            <p style={{ color: "var(--muted)", fontSize: "1.15rem", margin: "0 0 18px" }}>
+              Get ready... unveiling your final surprise in
+            </p>
             <div
+              data-testid="countdown-number"
+              className="letter-medallion"
               style={{
-                width: "100%",
-                maxWidth: 860,
-                margin: "12px auto 28px",
-                padding: "clamp(28px, 4.5vw, 54px)",
-                borderRadius: 20,
-                background: "linear-gradient(180deg, #fbf4e2 0%, #efe0be 100%)",
-                color: "#221810",
-                border: "3px solid #c9a13b",
-                boxShadow: "0 28px 72px rgba(0, 0, 0, 0.7), 0 0 52px rgba(245, 223, 150, 0.28)",
-                transform: letterCloser ? "scale(1)" : "scale(0.5)",
-                opacity: letterCloser ? 1 : 0.2,
-                transition: "transform 0.65s cubic-bezier(0.2, 0.85, 0.25, 1), opacity 0.45s ease",
+                width: "clamp(160px, 24vw, 220px)",
+                height: "clamp(160px, 24vw, 220px)",
+                fontSize: "clamp(4.5rem, 9vw, 6.5rem)",
               }}
             >
-              <div
-                style={{
-                  width: 60,
-                  height: 60,
-                  margin: "0 auto 18px",
-                  borderRadius: "50%",
-                  background: "radial-gradient(circle at 30% 30%, #b92b34, #6e1219)",
-                  border: "2px solid #d4af37",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: "#f5df96",
-                  fontFamily: "var(--font-display)",
-                  fontSize: "1.35rem",
-                  fontWeight: 800,
-                }}
-              >
-                ★
-              </div>
-
-              <h1
-                className="font-display"
-                style={{
-                  margin: "0 0 20px",
-                  fontSize: "clamp(1.65rem, 4vw, 2.4rem)",
-                  color: "#7e1922",
-                }}
-              >
-                {data.title}
-              </h1>
-
-              <div
-                style={{
-                  fontSize: "clamp(1.12rem, 2.2vw, 1.38rem)",
-                  lineHeight: 1.8,
-                  whiteSpace: "pre-wrap",
-                  color: "#2b2117",
-                  fontWeight: 500,
-                }}
-              >
-                {data.message}
-              </div>
+              {countdown}
             </div>
-
-            <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
-              <span className="badge badge-success">Final Surprise Revealed</span>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={replayExperience}>
-                <RotateCcw size={14} />
-                Replay 7-Star Entrance
-              </button>
-            </div>
+            <p style={{ color: "var(--gold-bright)", marginTop: 24, fontSize: "1.05rem" }}>
+              Keep your eyes on the screen...
+            </p>
           </div>
         )}
       </section>
