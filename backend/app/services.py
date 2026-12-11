@@ -146,9 +146,9 @@ class SecretSantaService:
             cfg = req.config
             if cfg.templates is None:
                 cfg.templates = default_email_templates()
+            # Enforce secrecy rules strictly on email templates (participant & final emails),
+            # while allowing the organizer to customize the final restaurant letter text freely.
             text_checks = [
-                cfg.final_title,
-                cfg.final_message,
                 cfg.templates.participant_subject,
                 cfg.templates.participant_body_html,
                 cfg.templates.participant_body_text,
@@ -161,7 +161,7 @@ class SecretSantaService:
                 raise HTTPException(
                     status_code=400,
                     detail=(
-                        "Configuration violates secrecy rules (forbidden gift/location or "
+                        "Email template violates secrecy rules (forbidden gift/location or "
                         f"secret word terms: {', '.join(violations)})."
                     ),
                 )
@@ -881,8 +881,6 @@ class SecretSantaService:
         sqa = camp.get("senior_qa") or {}
         recipient = self._resolve_senior_qa_recipient(camp)
         cfg = CampaignConfig(**(camp.get("config") or {}))
-        if find_secrecy_violations([cfg.final_title, cfg.final_message], forbid_secret_word=True):
-            raise HTTPException(status_code=500, detail="Final message failed safety check.")
         return PublicFinalResponse(
             recipient_name=recipient["name"],
             title=cfg.final_title,
