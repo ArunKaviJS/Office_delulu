@@ -38,7 +38,7 @@ describe("7-Star Restaurant FinalPage", () => {
     // Stage 1: Outside 7-star restaurant
     expect(screen.getByText(/VIP Reservation for Sathish Kumar/i)).toBeInTheDocument();
     expect(screen.getByText(/Welcome to The Taj Mahal Palace/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Enter the 7-Star Restaurant/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Open the Door$/i }));
     act(() => {
       vi.advanceTimersByTime(1200);
     });
