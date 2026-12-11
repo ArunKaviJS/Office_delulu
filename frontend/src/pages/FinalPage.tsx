@@ -224,7 +224,7 @@ export const FinalPage: React.FC = () => {
             margin: "0 0 8px",
           }}
         >
-          VIP Reservation for {data.recipient_name} &amp; Team
+          VIP Reservation for Sathish Kumar
         </p>
 
         {/* STAGE 1: Outside 7-Star Restaurant Entrance + Road */}
