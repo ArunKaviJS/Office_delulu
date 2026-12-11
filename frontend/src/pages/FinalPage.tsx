@@ -67,9 +67,9 @@ export const FinalPage: React.FC = () => {
     }
 
     const arenaRect = arena.getBoundingClientRect();
-    const btnW = btn.offsetWidth || 138;
-    const btnH = btn.offsetHeight || 48;
-    const pad = 12;
+    const btnW = btn.offsetWidth || 160;
+    const btnH = btn.offsetHeight || 56;
+    const pad = 18;
     const maxX = Math.max(pad, arenaRect.width - btnW - pad);
     const maxY = Math.max(pad, arenaRect.height - btnH - pad);
 
@@ -77,7 +77,7 @@ export const FinalPage: React.FC = () => {
     let bestY = pad;
     let bestDist = -1;
 
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 14; i++) {
       const cx = pad + Math.random() * Math.max(1, maxX - pad);
       const cy = pad + Math.random() * Math.max(1, maxY - pad);
       if (pointerX !== undefined && pointerY !== undefined) {
@@ -110,12 +110,13 @@ export const FinalPage: React.FC = () => {
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
     const distance = Math.hypot(e.clientX - cx, e.clientY - cy);
-    if (distance < 95) {
+    if (distance < 110) {
       dodgeNonVeg(e.clientX, e.clientY);
     }
   };
 
-  const handleEnterRestaurant = () => {
+  const handleOpenDoor = () => {
+    if (stage !== "outside") return;
     playChime(soundEnabled, "step");
     setStage("entering");
     const prefersReduced =
@@ -169,9 +170,9 @@ export const FinalPage: React.FC = () => {
 
   if (loading) {
     return (
-      <main className="mystery-container">
-        <div className="mystery-card" style={{ maxWidth: 680, margin: "48px auto", textAlign: "center" }}>
-          <p style={{ color: "var(--muted)" }}>Arriving at your 7-star holiday reservation...</p>
+      <main className="mystery-container" style={{ maxWidth: 1220, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div className="mystery-card" style={{ width: "100%", maxWidth: 720, textAlign: "center", padding: 48 }}>
+          <p style={{ color: "var(--muted)", fontSize: "1.1rem" }}>Arriving at your 7-star holiday reservation...</p>
         </div>
       </main>
     );
@@ -179,12 +180,12 @@ export const FinalPage: React.FC = () => {
 
   if (error || !data) {
     return (
-      <main className="mystery-container">
-        <div className="mystery-card" style={{ maxWidth: 600, margin: "48px auto", textAlign: "center" }}>
+      <main className="mystery-container" style={{ maxWidth: 1220, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div className="mystery-card" style={{ width: "100%", maxWidth: 680, textAlign: "center", padding: 44 }}>
           <h1 className="font-display" style={{ color: "var(--gold-bright)", marginTop: 0 }}>
             Reservation Unavailable
           </h1>
-          <p style={{ color: "var(--muted)" }}>
+          <p style={{ color: "var(--muted)", fontSize: "1.05rem" }}>
             {error || "This final link is invalid, expired, or has been revoked."}
           </p>
         </div>
@@ -193,10 +194,19 @@ export const FinalPage: React.FC = () => {
   }
 
   return (
-    <main className="mystery-container">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-        <span className="badge badge-gold">
-          <UtensilsCrossed size={14} />
+    <main
+      className="mystery-container"
+      style={{
+        maxWidth: 1240,
+        minHeight: "100vh",
+        display: "flex",
+        flexDirection: "column",
+        padding: "16px 16px 28px",
+      }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+        <span className="badge badge-gold" style={{ fontSize: "0.84rem", padding: "5px 12px" }}>
+          <UtensilsCrossed size={15} />
           ★★★★★★★ The Taj Mahal Palace
         </span>
         <SoundToggle enabled={soundEnabled} onToggle={() => setSoundEnabled((v) => !v)} />
@@ -205,9 +215,13 @@ export const FinalPage: React.FC = () => {
       <section
         className="mystery-card"
         style={{
-          maxWidth: 780,
-          margin: "12px auto",
-          padding: "34px 24px",
+          flex: 1,
+          width: "100%",
+          minHeight: "calc(100vh - 96px)",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+          padding: "clamp(20px, 3.2vw, 44px)",
           textAlign: "center",
           background:
             "radial-gradient(circle at top center, rgba(68, 36, 22, 0.94) 0%, rgba(11, 15, 29, 0.98) 76%)",
@@ -218,45 +232,47 @@ export const FinalPage: React.FC = () => {
         <p
           style={{
             color: "var(--gold)",
-            letterSpacing: "0.18em",
+            letterSpacing: "0.2em",
             textTransform: "uppercase",
-            fontSize: "0.78rem",
+            fontSize: "0.86rem",
             margin: "0 0 8px",
           }}
         >
           VIP Reservation for Sathish Kumar
         </p>
 
-        {/* STAGE 1: Outside 7-Star Restaurant Entrance + Road */}
+        {/* STAGE 1: Outside 7-Star Restaurant Entrance + Grand Doors */}
         {(stage === "outside" || stage === "entering") && (
-          <div>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%" }}>
             <h1
               className="font-display"
-              style={{ fontSize: "clamp(1.6rem, 4vw, 2.4rem)", color: "var(--gold-bright)", margin: "0 0 10px" }}
+              style={{ fontSize: "clamp(1.8rem, 4.2vw, 2.85rem)", color: "var(--gold-bright)", margin: "0 0 10px" }}
             >
               {stage === "entering" ? "Stepping Inside The Taj Mahal Palace..." : "Welcome to The Taj Mahal Palace"}
             </h1>
-            <p style={{ color: "var(--muted)", maxWidth: 500, margin: "0 auto 22px", lineHeight: 1.6 }}>
+            <p style={{ color: "var(--muted)", maxWidth: 580, margin: "0 auto 22px", lineHeight: 1.6, fontSize: "1.05rem" }}>
               {stage === "entering"
                 ? "The grand golden doors swing wide as candlelight greets you inside..."
                 : "You arrive along the glowing red carpet before a grand 7-star Christmas restaurant."}
             </p>
 
-            {/* 7-Star Restaurant Facade + Red Carpet Road + Opening Doors */}
+            {/* Grand Full-Scale Palace Doors */}
             <div
+              onClick={handleOpenDoor}
               style={{
-                width: "min(390px, 100%)",
-                height: 255,
+                width: "min(760px, 100%)",
+                height: "clamp(300px, 52vh, 490px)",
                 margin: "0 auto 24px",
-                borderRadius: "150px 150px 14px 14px",
-                border: "3px solid var(--gold)",
+                borderRadius: "240px 240px 18px 18px",
+                border: "4px solid var(--gold)",
                 background:
-                  "radial-gradient(circle at 50% 42%, #fef08a 0%, #92400e 42%, #1a1010 100%)",
+                  "radial-gradient(circle at 50% 42%, #fef08a 0%, #92400e 44%, #1a1010 100%)",
                 position: "relative",
                 overflow: "hidden",
-                boxShadow: "0 0 55px rgba(245, 223, 150, 0.3)",
-                transform: stage === "entering" ? "scale(1.06)" : "scale(1)",
+                boxShadow: "0 0 65px rgba(245, 223, 150, 0.34)",
+                transform: stage === "entering" ? "scale(1.05)" : "scale(1)",
                 transition: "transform 1s ease-in-out",
+                cursor: stage === "outside" ? "pointer" : "default",
               }}
             >
               {/* 7 stars arch */}
@@ -264,14 +280,14 @@ export const FinalPage: React.FC = () => {
                 aria-hidden="true"
                 style={{
                   position: "absolute",
-                  top: 16,
+                  top: 22,
                   left: 0,
                   right: 0,
                   color: "#fde68a",
-                  fontSize: "0.85rem",
-                  letterSpacing: 6,
+                  fontSize: "clamp(1rem, 2vw, 1.35rem)",
+                  letterSpacing: 10,
                   zIndex: 4,
-                  textShadow: "0 2px 8px rgba(0,0,0,0.8)",
+                  textShadow: "0 2px 10px rgba(0,0,0,0.85)",
                 }}
               >
                 ★ ★ ★ ★ ★ ★ ★
@@ -288,7 +304,7 @@ export const FinalPage: React.FC = () => {
                   justifyContent: "center",
                   color: "#fffbeb",
                   fontFamily: "var(--font-display)",
-                  fontSize: "1.15rem",
+                  fontSize: "clamp(1.3rem, 2.6vw, 1.85rem)",
                   fontWeight: 700,
                 }}
               >
@@ -303,16 +319,16 @@ export const FinalPage: React.FC = () => {
                   bottom: 0,
                   left: "50%",
                   transform: "translateX(-50%)",
-                  width: 110,
-                  height: 44,
+                  width: "min(200px, 34%)",
+                  height: "20%",
                   background: "linear-gradient(180deg, #991b1b, #450a0a)",
                   clipPath: "polygon(22% 0, 78% 0, 100% 100%, 0 100%)",
-                  borderTop: "1px solid var(--gold)",
+                  borderTop: "2px solid var(--gold)",
                   zIndex: 3,
                 }}
               />
 
-              {/* Left & Right glass/gold doors */}
+              {/* Left Door */}
               <div
                 style={{
                   position: "absolute",
@@ -326,7 +342,24 @@ export const FinalPage: React.FC = () => {
                   transition: "transform 0.95s ease-in-out",
                   zIndex: 2,
                 }}
-              />
+              >
+                {/* Ornate brass door handle */}
+                <div
+                  style={{
+                    position: "absolute",
+                    right: 16,
+                    top: "52%",
+                    transform: "translateY(-50%)",
+                    width: 14,
+                    height: 54,
+                    borderRadius: 999,
+                    background: "linear-gradient(180deg, #fef08a, #b78c24)",
+                    boxShadow: "0 0 12px rgba(245, 223, 150, 0.5)",
+                  }}
+                />
+              </div>
+
+              {/* Right Door */}
               <div
                 style={{
                   position: "absolute",
@@ -340,32 +373,47 @@ export const FinalPage: React.FC = () => {
                   transition: "transform 0.95s ease-in-out",
                   zIndex: 2,
                 }}
-              />
+              >
+                {/* Ornate brass door handle */}
+                <div
+                  style={{
+                    position: "absolute",
+                    left: 16,
+                    top: "52%",
+                    transform: "translateY(-50%)",
+                    width: 14,
+                    height: 54,
+                    borderRadius: 999,
+                    background: "linear-gradient(180deg, #fef08a, #b78c24)",
+                    boxShadow: "0 0 12px rgba(245, 223, 150, 0.5)",
+                  }}
+                />
+              </div>
             </div>
 
             <button
               type="button"
               className="btn btn-gold"
-              style={{ padding: "14px 28px", fontSize: "1.04rem" }}
-              onClick={handleEnterRestaurant}
+              style={{ padding: "16px 36px", fontSize: "1.12rem" }}
+              onClick={handleOpenDoor}
               disabled={stage === "entering"}
             >
-              <DoorOpen size={19} />
-              {stage === "entering" ? "Opening Doors..." : "Enter the 7-Star Restaurant"}
+              <DoorOpen size={20} />
+              {stage === "entering" ? "Opening the Door..." : "Open the Door"}
             </button>
           </div>
         )}
 
-        {/* STAGE 2: Inside Restaurant — Veg or Non-Veg (no spoiler hint!) */}
+        {/* STAGE 2: Inside Restaurant — Full-Size Veg or Non-Veg Arena */}
         {stage === "menu" && (
-          <div>
+          <div style={{ width: "100%" }}>
             <h1
               className="font-display"
-              style={{ fontSize: "clamp(1.6rem, 4vw, 2.35rem)", color: "var(--gold-bright)", margin: "0 0 10px" }}
+              style={{ fontSize: "clamp(1.8rem, 4.2vw, 2.7rem)", color: "var(--gold-bright)", margin: "0 0 10px" }}
             >
               Good Evening — Veg or Non-Veg?
             </h1>
-            <p style={{ color: "var(--muted)", maxWidth: 500, margin: "0 auto 14px", lineHeight: 1.6 }}>
+            <p style={{ color: "var(--muted)", maxWidth: 560, margin: "0 auto 14px", lineHeight: 1.6, fontSize: "1.05rem" }}>
               Before our chef serves your private table, select tonight&apos;s dining preference:
             </p>
 
@@ -373,11 +421,11 @@ export const FinalPage: React.FC = () => {
             <div
               aria-live="polite"
               style={{
-                minHeight: 26,
-                marginBottom: 12,
+                minHeight: 28,
+                marginBottom: 14,
                 color: "#fde68a",
                 fontWeight: 500,
-                fontSize: "0.94rem",
+                fontSize: "1rem",
               }}
             >
               {dodgeCount > 0
@@ -390,15 +438,16 @@ export const FinalPage: React.FC = () => {
               onPointerMove={handleArenaPointerMove}
               style={{
                 position: "relative",
-                minHeight: 210,
-                borderRadius: 16,
-                border: "1px solid rgba(212, 175, 55, 0.3)",
-                background: "rgba(8, 12, 22, 0.62)",
+                width: "100%",
+                minHeight: "clamp(300px, 50vh, 470px)",
+                borderRadius: 20,
+                border: "1px solid rgba(212, 175, 55, 0.35)",
+                background: "rgba(8, 12, 22, 0.65)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: 28,
-                padding: 20,
+                gap: "clamp(20px, 5vw, 56px)",
+                padding: 24,
                 overflow: "hidden",
               }}
             >
@@ -406,10 +455,10 @@ export const FinalPage: React.FC = () => {
                 type="button"
                 className="btn btn-evergreen"
                 style={{
-                  padding: "14px 32px",
-                  fontSize: "1.08rem",
+                  padding: "18px 44px",
+                  fontSize: "1.22rem",
                   border: "2px solid var(--gold)",
-                  boxShadow: "0 0 24px rgba(30, 98, 70, 0.55)",
+                  boxShadow: "0 0 28px rgba(30, 98, 70, 0.6)",
                   zIndex: 2,
                 }}
                 onClick={handleChooseVeg}
@@ -438,14 +487,14 @@ export const FinalPage: React.FC = () => {
                         position: "absolute",
                         left: nonVegPos.x,
                         top: nonVegPos.y,
-                        padding: "14px 28px",
-                        fontSize: "1.05rem",
+                        padding: "18px 40px",
+                        fontSize: "1.2rem",
                         transition: "left 0.15s ease-out, top 0.15s ease-out",
                         zIndex: 3,
                       }
                     : {
-                        padding: "14px 28px",
-                        fontSize: "1.05rem",
+                        padding: "18px 40px",
+                        fontSize: "1.2rem",
                         transition: "left 0.15s ease-out, top 0.15s ease-out",
                         zIndex: 3,
                       }
@@ -457,13 +506,16 @@ export const FinalPage: React.FC = () => {
           </div>
         )}
 
-        {/* STAGE 3: Chose Veg -> Funny note + Covered Food (Silver Cloche) */}
+        {/* STAGE 3: Chose Veg -> Funny note + Large Covered Food Dish */}
         {stage === "table" && (
-          <div>
-            <h1 className="font-display" style={{ color: "var(--gold-bright)", margin: "0 0 10px" }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%" }}>
+            <h1
+              className="font-display"
+              style={{ fontSize: "clamp(1.75rem, 4vw, 2.6rem)", color: "var(--gold-bright)", margin: "0 0 10px" }}
+            >
               Sorry for That — You Have Chosen Veg!
             </h1>
-            <p style={{ color: "var(--muted)", margin: "0 auto 24px", maxWidth: 490, lineHeight: 1.6 }}>
+            <p style={{ color: "var(--muted)", margin: "0 auto 24px", maxWidth: 560, lineHeight: 1.6, fontSize: "1.05rem" }}>
               Your candlelit 7-star table is served. Now open the covered food dish to see what
               waits underneath!
             </p>
@@ -480,20 +532,21 @@ export const FinalPage: React.FC = () => {
                 }
               }}
               style={{
-                width: "min(340px, 100%)",
-                height: 230,
-                margin: "0 auto 22px",
-                borderRadius: 18,
+                width: "min(720px, 100%)",
+                height: "clamp(300px, 48vh, 440px)",
+                margin: "0 auto 24px",
+                borderRadius: 22,
                 background: "radial-gradient(circle at 50% 35%, #2b1a16 0%, #120b0d 100%)",
-                border: "1px solid var(--border-gold)",
+                border: "2px solid var(--border-gold)",
                 position: "relative",
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
                 justifyContent: "flex-end",
-                paddingBottom: 28,
+                paddingBottom: 44,
                 cursor: "pointer",
                 overflow: "hidden",
+                boxShadow: "0 24px 60px rgba(0, 0, 0, 0.55)",
               }}
             >
               {/* Candlelight */}
@@ -501,47 +554,47 @@ export const FinalPage: React.FC = () => {
                 aria-hidden="true"
                 style={{
                   position: "absolute",
-                  top: 22,
-                  left: 34,
-                  width: 12,
-                  height: 18,
+                  top: 34,
+                  left: "12%",
+                  width: 16,
+                  height: 24,
                   borderRadius: "50%",
                   background: "radial-gradient(circle, #fef08a, #f59e0b 65%, transparent)",
-                  boxShadow: "0 0 24px #f59e0b",
+                  boxShadow: "0 0 32px #f59e0b",
                 }}
               />
               <div
                 aria-hidden="true"
                 style={{
                   position: "absolute",
-                  top: 22,
-                  right: 34,
-                  width: 12,
-                  height: 18,
+                  top: 34,
+                  right: "12%",
+                  width: 16,
+                  height: 24,
                   borderRadius: "50%",
                   background: "radial-gradient(circle, #fef08a, #f59e0b 65%, transparent)",
-                  boxShadow: "0 0 24px #f59e0b",
+                  boxShadow: "0 0 32px #f59e0b",
                 }}
               />
 
               {/* Small letter resting on the plate */}
               <div
                 style={{
-                  width: 112,
-                  height: 66,
-                  borderRadius: 6,
+                  width: 170,
+                  height: 98,
+                  borderRadius: 8,
                   background: "linear-gradient(180deg, #faf3e0, #e6d3a7)",
-                  border: "1px solid #b78c24",
+                  border: "2px solid #b78c24",
                   position: "absolute",
-                  bottom: 42,
+                  bottom: 62,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   color: "#7e1922",
                   fontFamily: "var(--font-display)",
-                  fontSize: "0.72rem",
+                  fontSize: "0.95rem",
                   fontWeight: 700,
-                  boxShadow: "0 6px 16px rgba(0,0,0,0.4)",
+                  boxShadow: "0 8px 20px rgba(0,0,0,0.45)",
                 }}
               >
                 ★ LETTER ★
@@ -550,29 +603,29 @@ export const FinalPage: React.FC = () => {
               {/* Silver Dome Cover */}
               <div
                 style={{
-                  width: 196,
-                  height: 108,
-                  borderRadius: "100px 100px 10px 10px",
+                  width: "min(300px, 68%)",
+                  height: "clamp(130px, 22vh, 175px)",
+                  borderRadius: "150px 150px 12px 12px",
                   background:
                     "linear-gradient(135deg, #f8fafc 0%, #cbd5e1 35%, #64748b 78%, #94a3b8 100%)",
                   border: "2px solid #e2e8f0",
                   position: "relative",
                   zIndex: 2,
-                  transform: clocheLifted ? "translateY(-95px) scale(0.92)" : "translateY(0)",
+                  transform: clocheLifted ? "translateY(-140px) scale(0.92)" : "translateY(0)",
                   opacity: clocheLifted ? 0 : 1,
                   transition: "transform 0.6s ease, opacity 0.45s ease",
-                  boxShadow: "0 14px 28px rgba(0,0,0,0.55)",
+                  boxShadow: "0 18px 36px rgba(0,0,0,0.6)",
                 }}
               >
                 <div
                   style={{
-                    width: 22,
-                    height: 14,
+                    width: 30,
+                    height: 18,
                     borderRadius: "50%",
                     background: "linear-gradient(135deg, #f5df96, #b78c24)",
                     border: "1px solid #fffbeb",
                     position: "absolute",
-                    top: -12,
+                    top: -15,
                     left: "50%",
                     transform: "translateX(-50%)",
                   }}
@@ -582,8 +635,8 @@ export const FinalPage: React.FC = () => {
               {/* Porcelain Plate */}
               <div
                 style={{
-                  width: 236,
-                  height: 22,
+                  width: "min(360px, 82%)",
+                  height: 30,
                   borderRadius: "50%",
                   background: "linear-gradient(180deg, #f8fafc, #cbd5e1)",
                   border: "2px solid var(--gold)",
@@ -595,39 +648,40 @@ export const FinalPage: React.FC = () => {
             <button
               type="button"
               className="btn btn-gold"
-              style={{ padding: "13px 26px", fontSize: "1.02rem" }}
+              style={{ padding: "16px 34px", fontSize: "1.1rem" }}
               onClick={handleLiftCover}
               disabled={clocheLifted}
             >
-              <Sparkles size={18} />
+              <Sparkles size={19} />
               {clocheLifted ? "Opening Covered Food..." : "Open Covered Food"}
             </button>
           </div>
         )}
 
-        {/* STAGE 4: Letter Zooms Closer with Final Surprise Text */}
+        {/* STAGE 4: Full-Screen Zoomed Letter with Final Surprise Text */}
         {stage === "letter_zoomed" && (
-          <div>
+          <div style={{ width: "100%" }}>
             <div
               style={{
-                maxWidth: 590,
-                margin: "8px auto 24px",
-                padding: "32px 26px",
-                borderRadius: 16,
+                width: "100%",
+                maxWidth: 860,
+                margin: "12px auto 28px",
+                padding: "clamp(28px, 4.5vw, 54px)",
+                borderRadius: 20,
                 background: "linear-gradient(180deg, #fbf4e2 0%, #efe0be 100%)",
                 color: "#221810",
-                border: "2px solid #c9a13b",
-                boxShadow: "0 24px 64px rgba(0, 0, 0, 0.65), 0 0 42px rgba(245, 223, 150, 0.25)",
-                transform: letterCloser ? "scale(1)" : "scale(0.55)",
-                opacity: letterCloser ? 1 : 0.25,
+                border: "3px solid #c9a13b",
+                boxShadow: "0 28px 72px rgba(0, 0, 0, 0.7), 0 0 52px rgba(245, 223, 150, 0.28)",
+                transform: letterCloser ? "scale(1)" : "scale(0.5)",
+                opacity: letterCloser ? 1 : 0.2,
                 transition: "transform 0.65s cubic-bezier(0.2, 0.85, 0.25, 1), opacity 0.45s ease",
               }}
             >
               <div
                 style={{
-                  width: 48,
-                  height: 48,
-                  margin: "0 auto 14px",
+                  width: 60,
+                  height: 60,
+                  margin: "0 auto 18px",
                   borderRadius: "50%",
                   background: "radial-gradient(circle at 30% 30%, #b92b34, #6e1219)",
                   border: "2px solid #d4af37",
@@ -636,6 +690,7 @@ export const FinalPage: React.FC = () => {
                   justifyContent: "center",
                   color: "#f5df96",
                   fontFamily: "var(--font-display)",
+                  fontSize: "1.35rem",
                   fontWeight: 800,
                 }}
               >
@@ -645,8 +700,8 @@ export const FinalPage: React.FC = () => {
               <h1
                 className="font-display"
                 style={{
-                  margin: "0 0 16px",
-                  fontSize: "clamp(1.4rem, 3.5vw, 1.95rem)",
+                  margin: "0 0 20px",
+                  fontSize: "clamp(1.65rem, 4vw, 2.4rem)",
                   color: "#7e1922",
                 }}
               >
@@ -655,8 +710,8 @@ export const FinalPage: React.FC = () => {
 
               <div
                 style={{
-                  fontSize: "1.12rem",
-                  lineHeight: 1.75,
+                  fontSize: "clamp(1.12rem, 2.2vw, 1.38rem)",
+                  lineHeight: 1.8,
                   whiteSpace: "pre-wrap",
                   color: "#2b2117",
                   fontWeight: 500,
