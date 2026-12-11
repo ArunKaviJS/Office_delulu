@@ -65,6 +65,7 @@ npm run build
 
 ## Documentation
 
+- [PROJECT_HANDOFF.md](PROJECT_HANDOFF.md) — Complete project handoff (architecture, branches, final page flow, file map, env vars, run/test commands).
 - [docs/SECRET_SANTA_FLOW.md](docs/SECRET_SANTA_FLOW.md) — Confirmed game flow and secrecy rules.
 - [docs/OUTLOOK_SETUP.md](docs/OUTLOOK_SETUP.md) — Microsoft Entra app registration and Outlook connection steps.
 - [docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) — Managing participants, templates, test mode, and sending.
