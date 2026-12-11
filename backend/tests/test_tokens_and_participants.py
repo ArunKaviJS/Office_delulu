@@ -140,19 +140,45 @@ def test_letter_a_and_senior_qa_final_link_and_secrecy(app_client):
     assert rev.status_code == 200
     assert rev.json()["revealed"] is True
 
-    # Secrecy guard rejects spoilers in final message or templates
-    bad_update = app_client.patch(
+    # Organizer can freely edit the final restaurant letter text in /admin
+    custom_update = app_client.patch(
         f"/api/admin/campaigns/{cid}",
         headers={"X-CSRF-Token": csrf},
         json={
             "config": {
-                "final_title": "Mystery",
-                "final_message": "Go get your biryani voucher worth ₹599!",
+                "final_title": "Chef's Secret Note",
+                "final_message": "Meet at the reception lounge for your festive surprise!",
                 "offline_location_placeholder": "TBD",
             }
         },
     )
-    assert bad_update.status_code == 400
+    assert custom_update.status_code == 200
+    assert (
+        app_client.get(f"/api/final/{final_tok}").json()["message"]
+        == "Meet at the reception lounge for your festive surprise!"
+    )
+
+    # Secrecy guard still rejects spoilers in participant email templates
+    bad_template = app_client.patch(
+        f"/api/admin/campaigns/{cid}",
+        headers={"X-CSRF-Token": csrf},
+        json={
+            "config": {
+                "final_title": "Chef's Secret Note",
+                "final_message": "Meet at the reception lounge!",
+                "offline_location_placeholder": "TBD",
+                "templates": {
+                    "participant_subject": "Word is SENIORQA {{name}}",
+                    "participant_body_html": "<p>Hi {{name}} {{link}}</p>",
+                    "participant_body_text": "Hi {{name}} {{link}}",
+                    "final_subject": "Confidential",
+                    "final_body_html": "<p>Hi {{name}} {{link}}</p>",
+                    "final_body_text": "Hi {{name}} {{link}}",
+                },
+            }
+        },
+    )
+    assert bad_template.status_code == 400
 
 
 def test_senior_qa_can_be_one_of_eight_or_separate(app_client):

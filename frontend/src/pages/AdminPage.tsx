@@ -980,15 +980,17 @@ export const AdminPage: React.FC = () => {
             </section>
           </div>
 
-          {/* Templates & Final Page Secrecy Editor */}
+          {/* Templates & Final Restaurant Letter Editor */}
           <section className="mystery-card" style={{ marginBottom: 20 }}>
             <h2 className="font-display" style={{ margin: "0 0 12px", color: "var(--gold-bright)", fontSize: "1.2rem" }}>
-              Email Templates &amp; Final Mystery Message
+              Final Restaurant Letter &amp; Email Templates
             </h2>
             <form onSubmit={handleSaveConfig} style={{ display: "grid", gap: 14 }}>
               <div className="grid-2">
                 <div>
-                  <label className="field-label" htmlFor="final-title">Final Page Title</label>
+                  <label className="field-label" htmlFor="final-title">
+                    Final Letter Heading (shown on the zoomed letter inside the food cover)
+                  </label>
                   <input id="final-title" className="input" value={finalTitle} onChange={(e) => setFinalTitle(e.target.value)} required />
                 </div>
                 <div>
@@ -999,7 +1001,9 @@ export const AdminPage: React.FC = () => {
                 </div>
               </div>
               <div>
-                <label className="field-label" htmlFor="final-msg">Final Page Reveal Message (No gift/food/location details)</label>
+                <label className="field-label" htmlFor="final-msg">
+                  Final Letter Text (editable message revealed under the restaurant food cover)
+                </label>
                 <textarea id="final-msg" className="textarea" value={finalMessage} onChange={(e) => setFinalMessage(e.target.value)} required />
               </div>
 
