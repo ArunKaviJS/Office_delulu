@@ -36,6 +36,7 @@ describe("7-Star Restaurant FinalPage", () => {
     });
 
     // Stage 1: Outside 7-star restaurant
+    expect(screen.getByText(/VIP Reservation for Sathish Kumar/i)).toBeInTheDocument();
     expect(screen.getByText(/Welcome to Le Palais Noël/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Enter the 7-Star Restaurant/i }));
     act(() => {
