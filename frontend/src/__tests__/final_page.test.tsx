@@ -37,7 +37,7 @@ describe("7-Star Restaurant FinalPage", () => {
 
     // Stage 1: Outside 7-star restaurant
     expect(screen.getByText(/VIP Reservation for Sathish Kumar/i)).toBeInTheDocument();
-    expect(screen.getByText(/Welcome to Le Palais Noël/i)).toBeInTheDocument();
+    expect(screen.getByText(/Welcome to The Taj Mahal Palace/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Enter the 7-Star Restaurant/i }));
     act(() => {
       vi.advanceTimersByTime(1200);
@@ -96,7 +96,7 @@ describe("7-Star Restaurant FinalPage", () => {
       await Promise.resolve();
     });
 
-    expect(screen.getByText(/Welcome to Le Palais Noël/i)).toBeInTheDocument();
+    expect(screen.getByText(/Welcome to The Taj Mahal Palace/i)).toBeInTheDocument();
     expect(screen.queryByText("Surprise text!")).not.toBeInTheDocument();
     vi.restoreAllMocks();
   });
