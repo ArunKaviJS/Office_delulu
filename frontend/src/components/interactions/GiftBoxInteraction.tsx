@@ -71,9 +71,10 @@ export const GiftBoxInteraction: React.FC<InteractionProps> = ({
             color: "var(--gold-bright)",
             textShadow: "0 0 28px rgba(245, 223, 150, 0.85)",
             zIndex: 3,
+            animation: stage === 2 ? "giftRise 0.55s ease" : undefined,
           }}
         >
-          {letter}
+          {stage === 2 ? letter : ""}
         </div>
 
         {/* Lid */}

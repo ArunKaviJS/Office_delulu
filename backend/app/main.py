@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.auth_admin import AdminAuthManager
 from app.config import Settings, configure_logging, get_settings
+from app.gmail_smtp import GmailProvider, GmailSmtpService
 from app.graph_mail import GraphMailService
 from app.outlook_oauth import OutlookOAuthService
 from app.repositories import SecretSantaRepository, build_mongo_client
@@ -47,8 +48,16 @@ def create_app(
         mongo_client = build_mongo_client(cfg.mongodb_uri)
         repo = SecretSantaRepository(mongo_client[cfg.mongodb_database])
 
-    outlook_svc = outlook or OutlookOAuthService(settings=cfg, repo=repo, crypto=crypto)
-    mailer_svc = mailer or GraphMailService(max_retries=cfg.mail_max_retries)
+    use_gmail = outlook is None and mailer is None and bool(
+        cfg.gmail_address.strip() and cfg.gmail_app_password.strip()
+    )
+    if use_gmail:
+        gmail_provider = GmailProvider(cfg)
+        outlook_svc = gmail_provider
+        mailer_svc = GmailSmtpService(cfg, gmail_provider, max_retries=cfg.mail_max_retries)
+    else:
+        outlook_svc = outlook or OutlookOAuthService(settings=cfg, repo=repo, crypto=crypto)
+        mailer_svc = mailer or GraphMailService(max_retries=cfg.mail_max_retries)
     admin_auth = AdminAuthManager(settings=cfg, repo=repo, crypto=crypto)
     service = SecretSantaService(
         settings=cfg,

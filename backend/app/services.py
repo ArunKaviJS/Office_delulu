@@ -20,15 +20,23 @@ from app.models import (
     ParticipantUpsertRequest,
     PublicFinalResponse,
     PublicParticipantResponse,
+    PublicUnlockResponse,
     SeniorQAConfig,
     TokenControlRequest,
 )
 from app.outlook_oauth import OutlookAuthError, OutlookOAuthService
 from app.repositories import SecretSantaRepository, ensure_utc, utcnow
 from app.security import CryptoBox, find_secrecy_violations
+from app.broadcasts import (
+    BROADCAST_KINDS,
+    PROOF_OPTIONS,
+    default_broadcast_text,
+    render_broadcast,
+)
 from app.templates_email import (
     default_email_templates,
     render_final_email,
+    render_gift_steps_email,
     render_participant_email,
 )
 
@@ -225,7 +233,7 @@ class SecretSantaService:
 
         normalized_email = str(req.email).strip().lower()
         for p in existing:
-            if p["email"].lower() == normalized_email:
+            if p["email"].lower() == normalized_email and not camp.get("is_test_mode"):
                 raise HTTPException(
                     status_code=409,
                     detail=f"Email {normalized_email} is already assigned to {p['name']}.",
@@ -276,7 +284,7 @@ class SecretSantaService:
         normalized_email = str(req.email).strip().lower()
         others = [p for p in self.repo.list_participants(campaign_id) if p["_id"] != participant_id]
         for p in others:
-            if p["email"].lower() == normalized_email:
+            if p["email"].lower() == normalized_email and not camp.get("is_test_mode"):
                 raise HTTPException(
                     status_code=409,
                     detail=f"Email {normalized_email} is already assigned to {p['name']}.",
@@ -422,6 +430,7 @@ class SecretSantaService:
                 name=p["name"],
                 link=link,
                 campaign_name=camp["name"],
+                unlock_link=self._current_unlock_link(camp),
             )
             participant_previews.append(
                 {
@@ -483,6 +492,7 @@ class SecretSantaService:
                 name=recipient_name,
                 link=sample_url,
                 campaign_name=camp["name"],
+                unlock_link=self._current_unlock_link(camp),
             )
         subj = f"[TEST] {subj}"
 
@@ -521,7 +531,7 @@ class SecretSantaService:
         return {"sent": True, "graph_message_id": result.graph_message_id}
 
     def send_campaign_participants(
-        self, campaign_id: str, *, confirm_send: bool
+        self, campaign_id: str, *, confirm_send: bool, force_resend: bool = False
     ) -> Dict[str, Any]:
         if not confirm_send:
             raise HTTPException(
@@ -541,6 +551,13 @@ class SecretSantaService:
             )
 
         access_token = self._acquire_token_or_http_error()
+        camp = self._ensure_unlock(camp)
+        if force_resend:
+            # New round: the unlock page accepts the word/name again and can send the final link again.
+            unlock = dict(camp.get("unlock") or {})
+            unlock["final_sent_at"] = None
+            unlock["last_error"] = None
+            camp = self.repo.update_campaign(campaign_id, {"unlock": unlock})
         self.repo.update_campaign(campaign_id, {"status": "sending"})
 
         cfg = CampaignConfig(**(camp.get("config") or {}))
@@ -550,9 +567,10 @@ class SecretSantaService:
         any_failed = False
 
         for idx, p in enumerate(participants):
-            if p.get("email_status") in ("sent", "resent") or self.repo.has_sent_email(
+            already = p.get("email_status") in ("sent", "resent") or self.repo.has_sent_email(
                 campaign_id, "participant", p["_id"]
-            ):
+            )
+            if already and not force_resend:
                 results.append(
                     {
                         "participant_id": p["_id"],
@@ -572,7 +590,7 @@ class SecretSantaService:
                 participant=p,
                 templates=templates,
                 access_token=access_token,
-                is_resend=False,
+                is_resend=already,
             )
             if not send_res["success"]:
                 any_failed = True
@@ -788,6 +806,7 @@ class SecretSantaService:
             name=participant["name"],
             link=self._participant_url(raw_token),
             campaign_name=camp["name"],
+            unlock_link=self._current_unlock_link(camp),
         )
         result = self.mailer.send_mail(
             access_token=access_token,
@@ -808,6 +827,8 @@ class SecretSantaService:
                 "email_status": status_label,
                 "last_sent_at": now if result.success else participant.get("last_sent_at"),
                 "last_error": None if result.success else result.error_summary,
+                # Every new letter mail starts a fresh round: the scratch must be done again.
+                **({"completed": False, "completed_at": None} if result.success else {}),
             },
         )
         self.repo.insert_email_log(
@@ -887,6 +908,7 @@ class SecretSantaService:
             message=cfg.final_message,
             revealed=bool(sqa.get("revealed", False)),
             revealed_at=ensure_utc(sqa.get("revealed_at")),
+            **self._gift_public(camp),
         )
 
     def reveal_public_final(self, raw_token: str) -> PublicFinalResponse:
@@ -905,6 +927,7 @@ class SecretSantaService:
             message=cfg.final_message,
             revealed=bool(sqa.get("revealed", False)),
             revealed_at=ensure_utc(sqa.get("revealed_at")),
+            **self._gift_public(camp),
         )
 
     def _resolve_valid_participant(self, raw_token: str) -> Dict[str, Any]:
@@ -923,6 +946,94 @@ class SecretSantaService:
             raise HTTPException(status_code=410, detail="This mystery link has expired.")
         return participant
 
+    # --- Gift card (code + PIN shown on the final screen, steps mailed on request) ---
+    def _gift(self, camp: Dict[str, Any]) -> Dict[str, str]:
+        g = camp.get("gift") or {}
+        return {
+            "code": self._decrypt_token(g.get("code_enc")) or "",
+            "pin": self._decrypt_token(g.get("pin_enc")) or "",
+            "link": g.get("district_link") or "",
+        }
+
+    def _gift_public(self, camp: Dict[str, Any]) -> Dict[str, Any]:
+        g = self._gift(camp)
+        # One-time view: once they confirm they saved it, the code and PIN are never shown again.
+        if (camp.get("gift") or {}).get("saved_at"):
+            return {"gift_code": None, "gift_pin": None, "has_steps": True, "gift_hidden": True}
+        return {"gift_code": g["code"] or None, "gift_pin": g["pin"] or None, "has_steps": True, "gift_hidden": False}
+
+    def send_final_gift_steps(self, raw_token: str) -> Dict[str, Any]:
+        camp = self._resolve_valid_final_campaign(raw_token)
+        recipient = self._resolve_senior_qa_recipient(camp)
+        if not recipient.get("email"):
+            raise HTTPException(status_code=400, detail="No email is set for this surprise yet.")
+        g = self._gift(camp)
+        now_label = utcnow().strftime("%d %b %Y, %H:%M:%S UTC")
+        subj, html_body, text_body = render_gift_steps_email(
+            name=recipient["name"] if recipient["name"] != "Senior QA" else "",
+            district_link=g["link"],
+            sent_label=now_label,
+        )
+        access_token = self._acquire_token_or_http_error()
+        result = self.mailer.send_mail(
+            access_token=access_token,
+            to_email=recipient["email"],
+            to_name=recipient["name"],
+            subject=subj,
+            html_body=html_body,
+            text_body=text_body,
+        )
+        if result.auth_expired:
+            self.outlook._mark_needs_reauth(result.error_summary or "Token rejected.")
+        now = utcnow()
+        self.repo.insert_email_log(
+            {
+                "_id": str(uuid.uuid4()),
+                "campaign_id": camp["_id"],
+                "recipient_type": "senior_qa",
+                "recipient_ref": None,
+                "recipient_email": recipient["email"],
+                "message_type": "gift_steps",
+                "status": "sent" if result.success else "failed",
+                "sent_at": now if result.success else None,
+                "graph_message_id": result.graph_message_id,
+                "error_summary": result.error_summary,
+                "created_at": now,
+            }
+        )
+        if not result.success:
+            raise HTTPException(status_code=502, detail="Could not send the mail right now. Please try again.")
+        gift = dict(camp.get("gift") or {})
+        if not gift.get("saved_at"):
+            gift["saved_at"] = now
+            self.repo.update_campaign(camp["_id"], {"gift": gift})
+        return {"sent": True}
+
+    def preview_final_mails(self, campaign_id: str) -> Dict[str, Any]:
+        camp = self.repo.get_campaign(campaign_id)
+        if not camp:
+            raise HTTPException(status_code=404, detail="Campaign not found.")
+        recipient = self._resolve_senior_qa_recipient(camp)
+        name = recipient["name"] if recipient["name"] != "Senior QA" else "there"
+        raw_final = self._decrypt_token((camp.get("senior_qa") or {}).get("encrypted_token"))
+        cfg = CampaignConfig(**(camp.get("config") or {}))
+        templates = cfg.templates or default_email_templates()
+        f_subj, f_html, f_text = render_final_email(
+            templates,
+            name=name,
+            link=self._final_url(raw_final) if raw_final else "https://example.invalid/final-link",
+            campaign_name=camp["name"],
+        )
+        g = self._gift(camp)
+        s_subj, s_html, s_text = render_gift_steps_email(
+            name=name, district_link=g["link"], sent_label=utcnow().strftime("%d %b %Y, %H:%M:%S UTC")
+        )
+        return {
+            "to_email": recipient.get("email") or "",
+            "final": {"subject": f_subj, "html_body": f_html, "text_body": f_text},
+            "steps": {"subject": s_subj, "html_body": s_html, "text_body": s_text},
+        }
+
     def _resolve_valid_final_campaign(self, raw_token: str) -> Dict[str, Any]:
         if not raw_token or len(raw_token) < 16:
             raise HTTPException(status_code=404, detail="This final mystery link is invalid.")
@@ -939,6 +1050,311 @@ class SecretSantaService:
         ):
             raise HTTPException(status_code=410, detail="This final mystery link has expired.")
         return camp
+
+    # --- Unlock link (team types the word, then the name of the one) ---
+    def _current_unlock_link(self, camp: Dict[str, Any]) -> str:
+        camp = self._ensure_unlock(camp)
+        raw = self._decrypt_token((camp.get("unlock") or {}).get("encrypted_token"))
+        return self._unlock_url(raw) if raw else ""
+
+    def _unlock_url(self, raw_token: str) -> str:
+        base = self.settings.frontend_base_url.strip().rstrip("/")
+        return f"{base}/unlock/{raw_token}"
+
+    def _ensure_unlock(self, camp: Dict[str, Any], regenerate: bool = False) -> Dict[str, Any]:
+        unlock = dict(camp.get("unlock") or {})
+        if regenerate or not unlock.get("encrypted_token"):
+            raw = self.crypto.generate_token()
+            unlock["token_hash"] = self.crypto.hash_token(raw)
+            unlock["encrypted_token"] = self.crypto.encrypt_secret(raw)
+            unlock.setdefault("answer_name", None)
+            unlock["final_sent_at"] = None
+            unlock["last_error"] = None
+            camp = self.repo.update_campaign(camp["_id"], {"unlock": unlock})
+        return camp
+
+    def _secret_word(self) -> str:
+        return "".join(ALLOWED_LETTERS)
+
+    @staticmethod
+    def _norm(value: str) -> str:
+        return "".join(ch for ch in (value or "").upper() if ch.isalnum())
+
+    def _accepted_names(self, camp: Dict[str, Any]) -> List[str]:
+        unlock = camp.get("unlock") or {}
+        names: List[str] = []
+        if unlock.get("answer_name"):
+            names.append(unlock["answer_name"])
+        full = self._resolve_senior_qa_recipient(camp)["name"] or ""
+        if full and full.strip().lower() != "senior qa":
+            names.append(full)
+            names.append(full.split()[0])
+        return [n for n in (self._norm(x) for x in names) if n]
+
+    def get_unlock_admin(self, campaign_id: str) -> Dict[str, Any]:
+        camp = self.repo.get_campaign(campaign_id)
+        if not camp:
+            raise HTTPException(status_code=404, detail="Campaign not found.")
+        camp = self._ensure_unlock(camp)
+        unlock = camp.get("unlock") or {}
+        raw = self._decrypt_token(unlock.get("encrypted_token"))
+        participants = self.repo.list_participants(campaign_id)
+        target = self._resolve_senior_qa_recipient(camp)
+        return {
+            "target_name": target["name"] if target["name"] != "Senior QA" else "",
+            "target_email": target["email"] or "",
+            "link": self._unlock_url(raw) if raw else None,
+            "answer_name": unlock.get("answer_name"),
+            "accepts": len(self._accepted_names(camp)) > 0,
+            "final_sent_at": ensure_utc(unlock.get("final_sent_at")),
+            "last_error": unlock.get("last_error"),
+            "proof_options": list(PROOF_OPTIONS),
+            "broadcast_kinds": BROADCAST_KINDS,
+            "recipient_count": len(participants),
+            "templates": self._broadcast_templates(camp),
+            "gift_code": self._gift(camp)["code"],
+            "gift_pin": self._gift(camp)["pin"],
+            "district_link": self._gift(camp)["link"],
+            "gift_saved_at": ensure_utc((camp.get("gift") or {}).get("saved_at")),
+        }
+
+    def _broadcast_templates(self, camp: Dict[str, Any]) -> Dict[str, Any]:
+        saved = camp.get("broadcast_templates") or {}
+        out = {}
+        for kind in BROADCAST_KINDS:
+            d_subj, d_body = default_broadcast_text(kind)
+            custom = saved.get(kind) or {}
+            out[kind] = {
+                "subject": custom.get("subject") or d_subj,
+                "body": custom.get("body") or d_body,
+                "is_custom": bool(custom),
+            }
+        return out
+
+    def save_broadcast_template(
+        self, campaign_id: str, kind: str, subject: Optional[str], body: Optional[str]
+    ) -> Dict[str, Any]:
+        camp = self.repo.get_campaign(campaign_id)
+        if not camp:
+            raise HTTPException(status_code=404, detail="Campaign not found.")
+        saved = dict(camp.get("broadcast_templates") or {})
+        if subject is None and body is None:
+            saved.pop(kind, None)
+        else:
+            try:
+                render_broadcast(
+                    kind, name="Team", count=3, proof=PROOF_OPTIONS[0], link="https://example.test/x",
+                    subject_override=subject, body_override=body,
+                )
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            saved[kind] = {"subject": (subject or "").strip(), "body": (body or "").strip()}
+        self.repo.update_campaign(campaign_id, {"broadcast_templates": saved})
+        return self.get_unlock_admin(campaign_id)
+
+    def update_unlock_settings(
+        self,
+        campaign_id: str,
+        *,
+        answer_name: Optional[str],
+        regenerate: bool,
+        target_name: Optional[str] = None,
+        target_email: Optional[str] = None,
+        gift_code: Optional[str] = None,
+        gift_pin: Optional[str] = None,
+        district_link: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        camp = self.repo.get_campaign(campaign_id)
+        if not camp:
+            raise HTTPException(status_code=404, detail="Campaign not found.")
+        camp = self._ensure_unlock(camp, regenerate=regenerate)
+        if gift_code is not None or gift_pin is not None or district_link is not None:
+            gift = dict(camp.get("gift") or {})
+            if gift_code is not None or gift_pin is not None:
+                gift["saved_at"] = None  # new code/PIN: they can be viewed once again
+            if gift_code is not None:
+                code = gift_code.strip()
+                gift["code_enc"] = self.crypto.encrypt_secret(code) if code else None
+            if gift_pin is not None:
+                pin = gift_pin.strip()
+                gift["pin_enc"] = self.crypto.encrypt_secret(pin) if pin else None
+            if district_link is not None:
+                link = district_link.strip()
+                if link and not link.lower().startswith(("http://", "https://")):
+                    raise HTTPException(status_code=400, detail="The District link must start with https://")
+                gift["district_link"] = link or None
+            camp = self.repo.update_campaign(campaign_id, {"gift": gift})
+        if target_name is not None or target_email is not None:
+            sqa = dict(camp.get("senior_qa") or {})
+            sqa["mode"] = "separate"
+            sqa["linked_participant_id"] = None
+            if target_name is not None and target_name.strip():
+                sqa["name"] = target_name.strip()
+            if target_email is not None:
+                sqa["email"] = str(target_email).strip().lower()
+            camp = self.repo.update_campaign(campaign_id, {"senior_qa": sqa})
+        if answer_name is not None:
+            unlock = dict(camp.get("unlock") or {})
+            unlock["answer_name"] = answer_name.strip() or None
+            self.repo.update_campaign(campaign_id, {"unlock": unlock})
+        return self.get_unlock_admin(campaign_id)
+
+    def _render_broadcast_for(
+        self, camp: Dict[str, Any], kind: str, proof: str, name: str, count: int
+    ) -> tuple:
+        link = ""
+        if kind == "unlock":
+            camp = self._ensure_unlock(camp)
+            raw = self._decrypt_token((camp.get("unlock") or {}).get("encrypted_token"))
+            link = self._unlock_url(raw) if raw else ""
+        try:
+            custom = (camp.get("broadcast_templates") or {}).get(kind) or {}
+            return render_broadcast(
+                kind,
+                name=name,
+                count=count,
+                proof=proof or PROOF_OPTIONS[0],
+                link=link,
+                subject_override=custom.get("subject"),
+                body_override=custom.get("body"),
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    def preview_broadcast(self, campaign_id: str, kind: str, proof: str) -> Dict[str, Any]:
+        camp = self.repo.get_campaign(campaign_id)
+        if not camp:
+            raise HTTPException(status_code=404, detail="Campaign not found.")
+        participants = self.repo.list_participants(campaign_id)
+        sample = participants[0]["name"] if participants else "Colleague"
+        subj, html_body, text_body = self._render_broadcast_for(
+            camp, kind, proof, sample, len(participants)
+        )
+        return {
+            "subject": subj,
+            "html_body": html_body,
+            "text_body": text_body,
+            "recipients": [{"name": p["name"], "email": p["email"]} for p in participants],
+        }
+
+    def send_broadcast(
+        self, campaign_id: str, kind: str, proof: str, *, confirm_send: bool
+    ) -> Dict[str, Any]:
+        if not confirm_send:
+            raise HTTPException(status_code=400, detail="Confirmation required before sending.")
+        camp = self.repo.get_campaign(campaign_id)
+        if not camp:
+            raise HTTPException(status_code=404, detail="Campaign not found.")
+        participants = self.repo.list_participants(campaign_id)
+        if not participants:
+            raise HTTPException(status_code=400, detail="No participants to send to.")
+        access_token = self._acquire_token_or_http_error()
+        results = []
+        for p in participants:
+            subj, html_body, text_body = self._render_broadcast_for(
+                camp, kind, proof, p["name"], len(participants)
+            )
+            result = self.mailer.send_mail(
+                access_token=access_token,
+                to_email=p["email"],
+                to_name=p["name"],
+                subject=subj,
+                html_body=html_body,
+                text_body=text_body,
+            )
+            if result.auth_expired:
+                self.outlook._mark_needs_reauth(result.error_summary or "Token rejected by Graph.")
+            now = utcnow()
+            self.repo.insert_email_log(
+                {
+                    "_id": str(uuid.uuid4()),
+                    "campaign_id": campaign_id,
+                    "recipient_type": "participant",
+                    "recipient_ref": p["_id"],
+                    "recipient_email": p["email"],
+                    "message_type": f"broadcast_{kind}",
+                    "status": "sent" if result.success else "failed",
+                    "sent_at": now if result.success else None,
+                    "graph_message_id": result.graph_message_id,
+                    "error_summary": result.error_summary,
+                    "created_at": now,
+                }
+            )
+            results.append(
+                {
+                    "name": p["name"],
+                    "email": p["email"],
+                    "success": result.success,
+                    "error_summary": result.error_summary,
+                }
+            )
+        return {
+            "kind": kind,
+            "sent": sum(1 for r in results if r["success"]),
+            "failed": sum(1 for r in results if not r["success"]),
+            "results": results,
+        }
+
+    def _resolve_unlock_campaign(self, raw_token: str) -> Dict[str, Any]:
+        if not raw_token or len(raw_token) < 16:
+            raise HTTPException(status_code=404, detail="This link is invalid.")
+        camp = self.repo.campaigns.find_one({"unlock.token_hash": self.crypto.hash_token(raw_token)})
+        if not camp:
+            raise HTTPException(status_code=404, detail="This link is invalid.")
+        return camp
+
+    def get_public_unlock(self, raw_token: str) -> PublicUnlockResponse:
+        camp = self._resolve_unlock_campaign(raw_token)
+        if (camp.get("unlock") or {}).get("final_sent_at"):
+            return PublicUnlockResponse(
+                stage="done",
+                message="The final link has already been sent. Call the one and tell them to check Inbox and Junk / Spam.",
+            )
+        return PublicUnlockResponse(stage="word")
+
+    def submit_unlock_word(self, raw_token: str, word: str) -> PublicUnlockResponse:
+        camp = self._resolve_unlock_campaign(raw_token)
+        if (camp.get("unlock") or {}).get("final_sent_at"):
+            return self.get_public_unlock(raw_token)
+        if self._norm(word) != self._secret_word():
+            return PublicUnlockResponse(
+                stage="word", ok=False, message="That is not the word. Check your letters together."
+            )
+        return PublicUnlockResponse(stage="name")
+
+    def submit_unlock_name(self, raw_token: str, word: str, name: str) -> PublicUnlockResponse:
+        camp = self._resolve_unlock_campaign(raw_token)
+        unlock = dict(camp.get("unlock") or {})
+        if unlock.get("final_sent_at"):
+            return self.get_public_unlock(raw_token)
+        if self._norm(word) != self._secret_word():
+            return PublicUnlockResponse(stage="word", ok=False, message="Type the word again.")
+        accepted = self._accepted_names(camp)
+        if not accepted:
+            return PublicUnlockResponse(
+                stage="name", ok=False, message="The organiser has not set up the final step yet."
+            )
+        if self._norm(name) not in accepted:
+            return PublicUnlockResponse(
+                stage="name", ok=False, message="That is not the one. Think again, together."
+            )
+        try:
+            self.send_senior_qa_email(camp["_id"])
+        except HTTPException as exc:
+            unlock["last_error"] = str(exc.detail)
+            self.repo.update_campaign(camp["_id"], {"unlock": unlock})
+            return PublicUnlockResponse(
+                stage="name",
+                ok=False,
+                message="Correct! But the mail could not be sent right now. Tell the organiser.",
+            )
+        unlock["final_sent_at"] = utcnow()
+        unlock["last_error"] = None
+        self.repo.update_campaign(camp["_id"], {"unlock": unlock})
+        return PublicUnlockResponse(
+            stage="done",
+            message="Correct! The final link has been sent. Call them now and tell them to check Inbox and Junk / Spam.",
+        )
 
     # --- Serialization Helpers ---
     def _resolve_senior_qa_recipient(self, camp: Dict[str, Any]) -> Dict[str, Optional[str]]:

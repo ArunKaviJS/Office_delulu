@@ -27,9 +27,7 @@ export const DecryptDocInteraction: React.FC<InteractionProps> = ({
   const allEngaged = engaged.every(Boolean);
 
   const runDecrypt = () => {
-    if (decrypted) return;
-    // Allow direct click even if user prefers one-click accessibility, or auto-engage switches
-    setEngaged([true, true, true]);
+    if (decrypted || !allEngaged) return;
     setScanning(true);
     playChime(soundEnabled, "step");
     setTimeout(() => {
@@ -115,7 +113,7 @@ export const DecryptDocInteraction: React.FC<InteractionProps> = ({
         ))}
       </div>
 
-      <button type="button" className="btn btn-gold" onClick={runDecrypt} disabled={scanning || decrypted}>
+      <button type="button" className="btn btn-gold" onClick={runDecrypt} disabled={scanning || decrypted || !allEngaged}>
         <ShieldCheck size={17} />
         {decrypted
           ? "Dossier Decrypted"
@@ -123,7 +121,7 @@ export const DecryptDocInteraction: React.FC<InteractionProps> = ({
             ? "Decrypting..."
             : allEngaged
               ? "Decrypt Classified File"
-              : "Auto-Engage & Decrypt File"}
+              : `Engage All Keys First (${engaged.filter(Boolean).length}/3)`}
       </button>
     </div>
   );

@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
 import { playChime } from "../../utils/sound";
 
 export interface InteractionProps {
@@ -14,10 +13,26 @@ export const ScratchCardInteraction: React.FC<InteractionProps> = ({
   onComplete,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const letterRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
   const completedRef = useRef(false);
   const [progress, setProgress] = useState(0);
   const [revealed, setRevealed] = useState(false);
+
+  // The hidden letter is painted on a canvas (not DOM text) so it can't be read
+  // with Inspect Element or a screen reader before the frost is scratched off.
+  useEffect(() => {
+    const ctx = letterRef.current?.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, 340, 200);
+    ctx.fillStyle = "#f5df96";
+    ctx.font = "800 78px Cinzel, Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "rgba(212, 175, 55, 0.7)";
+    ctx.shadowBlur = 24;
+    ctx.fillText(letter, 170, 104);
+  }, [letter]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -38,7 +53,7 @@ export const ScratchCardInteraction: React.FC<InteractionProps> = ({
     ctx.textAlign = "center";
     ctx.fillText("SCRATCH GOLD FROST", canvas.width / 2, canvas.height / 2 - 6);
     ctx.font = "13px Inter, sans-serif";
-    ctx.fillText("Drag or tap below to reveal", canvas.width / 2, canvas.height / 2 + 20);
+    ctx.fillText("Drag your finger or mouse to scratch", canvas.width / 2, canvas.height / 2 + 20);
   }, []);
 
   const triggerReveal = () => {
@@ -92,7 +107,7 @@ export const ScratchCardInteraction: React.FC<InteractionProps> = ({
   return (
     <div style={{ textAlign: "center" }}>
       <p style={{ color: "var(--muted)", marginBottom: 16 }}>
-        Brush away the golden frost on your Christmas card — or use the reveal button below.
+        Brush away the golden frost on your Christmas card to reveal your clue.
       </p>
 
       <div
@@ -111,19 +126,28 @@ export const ScratchCardInteraction: React.FC<InteractionProps> = ({
           justifyContent: "center",
         }}
       >
-        <div
-          aria-hidden={!revealed}
-          style={{
-            fontFamily: "var(--font-display)",
-            fontSize: "4.8rem",
-            fontWeight: 800,
-            color: "var(--gold-bright)",
-            textShadow: "0 0 24px rgba(212, 175, 55, 0.7)",
-            userSelect: "none",
-          }}
-        >
-          {letter}
-        </div>
+        {revealed ? (
+          <div
+            style={{
+              fontFamily: "var(--font-display)",
+              fontSize: "4.8rem",
+              fontWeight: 800,
+              color: "var(--gold-bright)",
+              textShadow: "0 0 24px rgba(212, 175, 55, 0.7)",
+              userSelect: "none",
+            }}
+          >
+            {letter}
+          </div>
+        ) : (
+          <canvas
+            ref={letterRef}
+            width={340}
+            height={200}
+            aria-hidden="true"
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
+          />
+        )}
 
         {!revealed && (
           <canvas
@@ -157,16 +181,9 @@ export const ScratchCardInteraction: React.FC<InteractionProps> = ({
       </div>
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
-        <span className="badge badge-gold">Cleared: {progress}%</span>
-        <button
-          type="button"
-          className="btn btn-gold"
-          onClick={triggerReveal}
-          disabled={revealed}
-        >
-          <Sparkles size={17} />
-          {revealed ? "Card Scratched" : "Scratch & Reveal Card"}
-        </button>
+        <span className={`badge ${revealed ? "badge-success" : "badge-gold"}`}>
+          {revealed ? "Card Scratched!" : `Cleared: ${progress}% (need 45%)`}
+        </span>
       </div>
     </div>
   );

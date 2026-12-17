@@ -10,6 +10,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 ALLOWED_LETTERS: tuple[str, ...] = ("S", "Q", "A")
 
 InteractionType = Literal[
+    "fullscreen_scratch",
     "scratch_card",
     "envelope",
     "hidden_scene",
@@ -18,9 +19,17 @@ InteractionType = Literal[
     "decrypt_doc",
     "gift_box",
     "golden_door",
+    "retro_terminal",
+    "pixel_snake",
+    "ice_breaker",
+    "jingle_memory",
 ]
 
 INTERACTION_CATALOG: Dict[str, Dict[str, str]] = {
+    "fullscreen_scratch": {
+        "label": "Scratch the Whole Screen",
+        "description": "Your letter is hidden somewhere on this screen. Scratch everywhere to find it.",
+    },
     "scratch_card": {
         "label": "Scratch-to-Reveal Christmas Card",
         "description": "Scratch away the golden frost to uncover your festive clue.",
@@ -53,17 +62,27 @@ INTERACTION_CATALOG: Dict[str, Dict[str, str]] = {
         "label": "Unlock a Golden Christmas Door",
         "description": "Turn the golden key to unlatch the midnight vault door.",
     },
+    # --- Retro arcade collection -------------------------------------------
+    "retro_terminal": {
+        "label": "Hack the North Pole Mainframe (Retro Terminal)",
+        "description": "Explore a 1985 green-screen terminal and decrypt the file holding your clue.",
+    },
+    "pixel_snake": {
+        "label": "Reindeer Sleigh Run (8-bit Arcade)",
+        "description": "Steer the sleigh team to collect ornaments and light up a hidden pixel letter.",
+    },
+    "ice_breaker": {
+        "label": "Ice Wall Breaker (8-bit Arcade)",
+        "description": "Bounce a snowball to shatter the ice wall freezing your golden clue.",
+    },
+    "jingle_memory": {
+        "label": "Jingle Bell Memory (8-bit Arcade)",
+        "description": "Watch the bells, repeat their melodies, and the carillon will ring out your clue.",
+    },
 }
 
 DEFAULT_LETTER_INTERACTIONS: Dict[str, InteractionType] = {
-    "S": "scratch_card",
-    "E": "envelope",
-    "N": "hidden_scene",
-    "I": "constellation",
-    "O": "wheel",
-    "R": "decrypt_doc",
-    "Q": "gift_box",
-    "A": "golden_door",
+    letter: "fullscreen_scratch" for letter in ("S", "E", "N", "I", "O", "R", "Q", "A")
 }
 
 CampaignStatus = Literal["draft", "ready", "sending", "sent", "archived"]
@@ -86,9 +105,8 @@ class CampaignConfig(BaseModel):
     )
     final_message: str = Field(
         default=(
-            "Congratulations! You've solved the Christmas mystery. "
-            "But your surprise isn't on this screen. Something special is hidden "
-            "somewhere inside this office. Find it together. Your final mission starts now!"
+            "Congratulations! You've found the Christmas mystery.\n\n"
+            "Something is hidden on this same screen."
         ),
         min_length=10,
         max_length=1000,
@@ -159,6 +177,7 @@ class AdminLoginRequest(BaseModel):
 
 class SendCampaignRequest(BaseModel):
     confirm_send: bool = False
+    force_resend: bool = False
 
 
 class TestSendRequest(BaseModel):
@@ -175,7 +194,10 @@ class PublicParticipantResponse(BaseModel):
     interaction_description: str
     completed: bool
     completed_at: Optional[datetime] = None
-    instruction: str = "Keep this letter safe. Bring it when the group gathers."
+    instruction: str = (
+        "Now combine all the letters with your colleagues and find the one. "
+        "If anyone is missing, call them."
+    )
 
 
 class PublicFinalResponse(BaseModel):
@@ -184,3 +206,47 @@ class PublicFinalResponse(BaseModel):
     message: str
     revealed: bool
     revealed_at: Optional[datetime] = None
+    gift_code: Optional[str] = None
+    gift_pin: Optional[str] = None
+    has_steps: bool = False
+    gift_hidden: bool = False
+
+
+BroadcastKind = Literal["alert_1", "alert_2", "alert_3", "unlock"]
+
+
+class BroadcastRequest(BaseModel):
+    kind: BroadcastKind
+    proof: str = Field(default="", max_length=300)
+    confirm_send: bool = False
+
+
+class UnlockSettingsRequest(BaseModel):
+    answer_name: Optional[str] = Field(default=None, max_length=100)
+    target_name: Optional[str] = Field(default=None, max_length=100)
+    target_email: Optional[EmailStr] = None
+    regenerate: bool = False
+    gift_code: Optional[str] = Field(default=None, max_length=40)
+    gift_pin: Optional[str] = Field(default=None, max_length=20)
+    district_link: Optional[str] = Field(default=None, max_length=500)
+
+
+class UnlockWordRequest(BaseModel):
+    word: str = Field(min_length=1, max_length=40)
+
+
+class UnlockNameRequest(BaseModel):
+    word: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=100)
+
+
+class PublicUnlockResponse(BaseModel):
+    stage: Literal["word", "name", "done"]
+    ok: bool = True
+    message: str = ""
+
+
+class BroadcastTemplateRequest(BaseModel):
+    kind: BroadcastKind
+    subject: Optional[str] = Field(default=None, max_length=160)
+    body: Optional[str] = Field(default=None, max_length=6000)

@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { RotateCcw, Sparkles } from "lucide-react";
 import { api, ApiError } from "../api";
 import { InteractionStage } from "../components/interactions/InteractionStage";
 import { SoundToggle } from "../components/SoundToggle";
+import { ConfettiBurst } from "../components/ConfettiBurst";
+import { toggleRetro } from "../utils/retroMode";
 import type { PublicParticipantData } from "../types";
 
 export const ParticipantPage: React.FC = () => {
@@ -13,6 +15,18 @@ export const ParticipantPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [replaying, setReplaying] = useState(false);
+  const [confetti, setConfetti] = useState(0);
+  const badgeTaps = useRef<number[]>([]);
+
+  // Touch-friendly secret: tap the badge 7 times within 3 seconds for 8-bit mode
+  const onBadgeTap = () => {
+    const now = Date.now();
+    badgeTaps.current = [...badgeTaps.current.filter((t) => now - t < 3000), now];
+    if (badgeTaps.current.length >= 7) {
+      badgeTaps.current = [];
+      toggleRetro();
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -42,6 +56,7 @@ export const ParticipantPage: React.FC = () => {
 
   const handleComplete = async () => {
     setReplaying(false);
+    setConfetti((n) => n + 1);
     try {
       const updated = await api.completeParticipant(token);
       setData(updated);
@@ -80,8 +95,9 @@ export const ParticipantPage: React.FC = () => {
 
   return (
     <main className="mystery-container">
+      <ConfettiBurst fireKey={confetti} />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, gap: 12, flexWrap: "wrap" }}>
-        <span className="badge badge-gold">
+        <span className="badge badge-gold" onClick={onBadgeTap} style={{ userSelect: "none" }}>
           <Sparkles size={14} />
           Private Festive Clue
         </span>

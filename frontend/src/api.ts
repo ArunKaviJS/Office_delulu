@@ -68,10 +68,30 @@ export const api = {
   getFinal(token: string) {
     return requestJson<import("./types").PublicFinalData>(`/api/final/${encodeURIComponent(token)}`);
   },
+  sendFinalSteps(token: string) {
+    return requestJson<{ sent: boolean }>(`/api/final/${encodeURIComponent(token)}/steps`, { method: "POST" });
+  },
+
   revealFinal(token: string) {
     return requestJson<import("./types").PublicFinalData>(
       `/api/final/${encodeURIComponent(token)}/reveal`,
       { method: "POST" }
+    );
+  },
+
+  getUnlock(token: string) {
+    return requestJson<import("./types").PublicUnlockData>(`/api/unlock/${encodeURIComponent(token)}`);
+  },
+  unlockWord(token: string, word: string) {
+    return requestJson<import("./types").PublicUnlockData>(
+      `/api/unlock/${encodeURIComponent(token)}/word`,
+      { method: "POST", body: JSON.stringify({ word }) }
+    );
+  },
+  unlockName(token: string, word: string, name: string) {
+    return requestJson<import("./types").PublicUnlockData>(
+      `/api/unlock/${encodeURIComponent(token)}/name`,
+      { method: "POST", body: JSON.stringify({ word, name }) }
     );
   },
 
@@ -231,7 +251,7 @@ export const api = {
       }
     );
   },
-  sendCampaign(campaignId: string, confirm_send: boolean) {
+  sendCampaign(campaignId: string, confirm_send: boolean, force_resend = false) {
     return requestJson<{
       campaign_status: string;
       results: Array<{
@@ -244,7 +264,7 @@ export const api = {
     }>(`/api/admin/campaigns/${encodeURIComponent(campaignId)}/send`, {
       method: "POST",
       includeCsrf: true,
-      body: JSON.stringify({ confirm_send }),
+      body: JSON.stringify({ confirm_send, force_resend }),
     });
   },
   sendSingleParticipant(campaignId: string, participantId: string) {
@@ -270,5 +290,61 @@ export const api = {
       `/api/admin/campaigns/${encodeURIComponent(campaignId)}/senior-qa/mark-sent`,
       { method: "POST", includeCsrf: true }
     );
+  },
+  getUnlockAdmin(campaignId: string) {
+    return requestJson<import("./types").UnlockAdminInfo>(
+      `/api/admin/campaigns/${encodeURIComponent(campaignId)}/unlock`
+    );
+  },
+  previewFinalMails(campaignId: string) {
+    return requestJson<import("./types").FinalMailsPreview>(
+      `/api/admin/campaigns/${encodeURIComponent(campaignId)}/final-mails/preview`
+    );
+  },
+
+  updateUnlockAdmin(
+    campaignId: string,
+    payload: {
+      answer_name?: string;
+      regenerate?: boolean;
+      target_name?: string;
+      target_email?: string;
+      gift_code?: string;
+      gift_pin?: string;
+      district_link?: string;
+    }
+  ) {
+    return requestJson<import("./types").UnlockAdminInfo>(
+      `/api/admin/campaigns/${encodeURIComponent(campaignId)}/unlock`,
+      { method: "PATCH", includeCsrf: true, body: JSON.stringify(payload) }
+    );
+  },
+  saveBroadcastTemplate(
+    campaignId: string,
+    kind: import("./types").BroadcastKind,
+    subject: string | null,
+    body: string | null
+  ) {
+    return requestJson<import("./types").UnlockAdminInfo>(
+      `/api/admin/campaigns/${encodeURIComponent(campaignId)}/broadcast/template`,
+      { method: "PUT", includeCsrf: true, body: JSON.stringify({ kind, subject, body }) }
+    );
+  },
+  previewBroadcast(campaignId: string, kind: import("./types").BroadcastKind, proof: string) {
+    return requestJson<import("./types").BroadcastPreview>(
+      `/api/admin/campaigns/${encodeURIComponent(campaignId)}/broadcast/preview`,
+      { method: "POST", body: JSON.stringify({ kind, proof }) }
+    );
+  },
+  sendBroadcast(campaignId: string, kind: import("./types").BroadcastKind, proof: string) {
+    return requestJson<{
+      sent: number;
+      failed: number;
+      results: Array<{ name: string; email: string; success: boolean; error_summary: string | null }>;
+    }>(`/api/admin/campaigns/${encodeURIComponent(campaignId)}/broadcast/send`, {
+      method: "POST",
+      includeCsrf: true,
+      body: JSON.stringify({ kind, proof, confirm_send: true }),
+    });
   },
 };
