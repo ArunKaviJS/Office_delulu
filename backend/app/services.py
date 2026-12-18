@@ -1063,7 +1063,10 @@ class SecretSantaService:
 
     def _ensure_unlock(self, camp: Dict[str, Any], regenerate: bool = False) -> Dict[str, Any]:
         unlock = dict(camp.get("unlock") or {})
-        if regenerate or not unlock.get("encrypted_token"):
+        unreadable = bool(unlock.get("encrypted_token")) and not self._decrypt_token(
+            unlock.get("encrypted_token")
+        )
+        if regenerate or unreadable or not unlock.get("encrypted_token"):
             raw = self.crypto.generate_token()
             unlock["token_hash"] = self.crypto.hash_token(raw)
             unlock["encrypted_token"] = self.crypto.encrypt_secret(raw)
