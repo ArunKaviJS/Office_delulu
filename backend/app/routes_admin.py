@@ -14,6 +14,9 @@ from app.models import (
     DEFAULT_LETTER_INTERACTIONS,
     INTERACTION_CATALOG,
     AdminLoginRequest,
+    BroadcastRequest,
+    BroadcastTemplateRequest,
+    UnlockSettingsRequest,
     CampaignCreateRequest,
     CampaignUpdateRequest,
     ParticipantUpsertRequest,
@@ -299,7 +302,9 @@ def send_campaign_participants(
     _admin=Depends(require_admin_write),
     service: SecretSantaService = Depends(get_service),
 ):
-    return service.send_campaign_participants(campaign_id, confirm_send=req.confirm_send)
+    return service.send_campaign_participants(
+        campaign_id, confirm_send=req.confirm_send, force_resend=req.force_resend
+    )
 
 
 @router.post(
@@ -344,3 +349,73 @@ def send_senior_qa_email(
     service: SecretSantaService = Depends(get_service),
 ):
     return service.send_senior_qa_email(campaign_id)
+
+
+@router.get("/api/admin/campaigns/{campaign_id}/unlock")
+def get_unlock_settings(
+    campaign_id: str,
+    _admin=Depends(require_admin_read),
+    service: SecretSantaService = Depends(get_service),
+):
+    return service.get_unlock_admin(campaign_id)
+
+
+@router.get("/api/admin/campaigns/{campaign_id}/final-mails/preview")
+def preview_final_mails(
+    campaign_id: str,
+    _admin=Depends(require_admin_read),
+    service: SecretSantaService = Depends(get_service),
+):
+    return service.preview_final_mails(campaign_id)
+
+
+@router.patch("/api/admin/campaigns/{campaign_id}/unlock")
+def update_unlock_settings(
+    campaign_id: str,
+    req: UnlockSettingsRequest,
+    _admin=Depends(require_admin_write),
+    service: SecretSantaService = Depends(get_service),
+):
+    return service.update_unlock_settings(
+        campaign_id,
+        answer_name=req.answer_name,
+        regenerate=req.regenerate,
+        target_name=req.target_name,
+        target_email=str(req.target_email) if req.target_email else None,
+        gift_code=req.gift_code,
+        gift_pin=req.gift_pin,
+        district_link=req.district_link,
+    )
+
+
+@router.post("/api/admin/campaigns/{campaign_id}/broadcast/preview")
+def preview_broadcast(
+    campaign_id: str,
+    req: BroadcastRequest,
+    _admin=Depends(require_admin_read),
+    service: SecretSantaService = Depends(get_service),
+):
+    return service.preview_broadcast(campaign_id, req.kind, req.proof)
+
+
+@router.post(
+    "/api/admin/campaigns/{campaign_id}/broadcast/send",
+    dependencies=[Depends(limit_requests("admin_broadcast_send", 10, 300))],
+)
+def send_broadcast(
+    campaign_id: str,
+    req: BroadcastRequest,
+    _admin=Depends(require_admin_write),
+    service: SecretSantaService = Depends(get_service),
+):
+    return service.send_broadcast(campaign_id, req.kind, req.proof, confirm_send=req.confirm_send)
+
+
+@router.put("/api/admin/campaigns/{campaign_id}/broadcast/template")
+def save_broadcast_template(
+    campaign_id: str,
+    req: BroadcastTemplateRequest,
+    _admin=Depends(require_admin_write),
+    service: SecretSantaService = Depends(get_service),
+):
+    return service.save_broadcast_template(campaign_id, req.kind, req.subject, req.body)

@@ -1,4 +1,5 @@
 export type InteractionType =
+  | "fullscreen_scratch"
   | "scratch_card"
   | "envelope"
   | "hidden_scene"
@@ -6,7 +7,11 @@ export type InteractionType =
   | "wheel"
   | "decrypt_doc"
   | "gift_box"
-  | "golden_door";
+  | "golden_door"
+  | "retro_terminal"
+  | "pixel_snake"
+  | "ice_breaker"
+  | "jingle_memory";
 
 export interface PublicParticipantData {
   participant_name: string;
@@ -25,9 +30,14 @@ export interface PublicFinalData {
   message: string;
   revealed: boolean;
   revealed_at: string | null;
+  gift_code?: string | null;
+  gift_pin?: string | null;
+  has_steps?: boolean;
+  gift_hidden?: boolean;
 }
 
 export interface OutlookStatus {
+  provider?: "gmail" | "outlook";
   configured: boolean;
   connected: boolean;
   needs_reauth: boolean;
@@ -152,4 +162,43 @@ export interface EmailPreviewsResponse {
     html_body: string;
     text_body: string;
   };
+}
+
+export interface PublicUnlockData {
+  stage: "word" | "name" | "done";
+  ok: boolean;
+  message: string;
+}
+
+export type BroadcastKind = "alert_1" | "alert_2" | "alert_3" | "unlock";
+
+export interface UnlockAdminInfo {
+  target_name: string;
+  target_email: string;
+  link: string | null;
+  answer_name: string | null;
+  accepts: boolean;
+  final_sent_at: string | null;
+  last_error: string | null;
+  proof_options: string[];
+  broadcast_kinds: Record<BroadcastKind, string>;
+  recipient_count: number;
+  templates: Record<BroadcastKind, { subject: string; body: string; is_custom: boolean }>;
+  gift_code?: string;
+  gift_pin?: string;
+  district_link?: string;
+  gift_saved_at?: string | null;
+}
+
+export interface FinalMailsPreview {
+  to_email: string;
+  final: { subject: string; html_body: string; text_body: string };
+  steps: { subject: string; html_body: string; text_body: string };
+}
+
+export interface BroadcastPreview {
+  subject: string;
+  html_body: string;
+  text_body: string;
+  recipients: Array<{ name: string; email: string }>;
 }

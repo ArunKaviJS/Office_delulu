@@ -24,8 +24,7 @@ export const GoldenDoorInteraction: React.FC<InteractionProps> = ({
   const allLocksReady = locksTurned.every(Boolean);
 
   const unlockDoor = () => {
-    if (opened) return;
-    setLocksTurned([true, true, true]);
+    if (opened || !allLocksReady) return;
     setOpened(true);
     playChime(soundEnabled, "reveal");
     onComplete();
@@ -112,13 +111,13 @@ export const GoldenDoorInteraction: React.FC<InteractionProps> = ({
         )}
       </div>
 
-      <button type="button" className="btn btn-gold" onClick={unlockDoor} disabled={opened}>
+      <button type="button" className="btn btn-gold" onClick={unlockDoor} disabled={opened || !allLocksReady}>
         <KeyRound size={17} />
         {opened
           ? "Door Unlocked"
           : allLocksReady
             ? "Open Golden Door"
-            : "Turn Key & Open Door"}
+            : `Turn All 3 Locks First (${locksTurned.filter(Boolean).length}/3)`}
       </button>
     </div>
   );

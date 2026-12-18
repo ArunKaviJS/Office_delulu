@@ -68,6 +68,11 @@ class Settings(BaseSettings):
     )
     microsoft_graph_scopes: str = Field(default="Mail.Send User.Read")
 
+    # Gmail SMTP (App Password). When both are set, Gmail is used instead of Outlook.
+    gmail_address: str = Field(default="")
+    gmail_app_password: str = Field(default="")
+    mail_sender_name: str = Field(default="Ragasiya Santa")
+
     # Rate limits & Mail spacing
     mail_send_delay_seconds: float = Field(default=0.35, ge=0.0, le=5.0)
     mail_max_retries: int = Field(default=2, ge=0, le=5)

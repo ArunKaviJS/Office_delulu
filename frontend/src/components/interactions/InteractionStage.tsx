@@ -2,10 +2,15 @@ import React from "react";
 import type { InteractionType } from "../../types";
 import { ConstellationInteraction } from "./ConstellationInteraction";
 import { DecryptDocInteraction } from "./DecryptDocInteraction";
+import { FullscreenScratchInteraction } from "./FullscreenScratchInteraction";
 import { EnvelopeInteraction } from "./EnvelopeInteraction";
 import { GiftBoxInteraction } from "./GiftBoxInteraction";
 import { GoldenDoorInteraction } from "./GoldenDoorInteraction";
 import { HiddenSceneInteraction } from "./HiddenSceneInteraction";
+import { IceBreakerInteraction } from "./IceBreakerInteraction";
+import { JingleMemoryInteraction } from "./JingleMemoryInteraction";
+import { PixelSnakeInteraction } from "./PixelSnakeInteraction";
+import { RetroTerminalInteraction } from "./RetroTerminalInteraction";
 import { ScratchCardInteraction } from "./ScratchCardInteraction";
 import { WheelInteraction } from "./WheelInteraction";
 
@@ -20,6 +25,7 @@ const INTERACTION_COMPONENTS: Record<
   InteractionType,
   React.FC<{ letter: string; soundEnabled: boolean; onComplete: () => void }>
 > = {
+  fullscreen_scratch: FullscreenScratchInteraction,
   scratch_card: ScratchCardInteraction,
   envelope: EnvelopeInteraction,
   hidden_scene: HiddenSceneInteraction,
@@ -28,6 +34,11 @@ const INTERACTION_COMPONENTS: Record<
   decrypt_doc: DecryptDocInteraction,
   gift_box: GiftBoxInteraction,
   golden_door: GoldenDoorInteraction,
+  // Retro arcade collection
+  retro_terminal: RetroTerminalInteraction,
+  pixel_snake: PixelSnakeInteraction,
+  ice_breaker: IceBreakerInteraction,
+  jingle_memory: JingleMemoryInteraction,
 };
 
 export const InteractionStage: React.FC<StageProps> = ({
@@ -36,6 +47,6 @@ export const InteractionStage: React.FC<StageProps> = ({
   soundEnabled,
   onComplete,
 }) => {
-  const Component = INTERACTION_COMPONENTS[interactionType] ?? ScratchCardInteraction;
+  const Component = INTERACTION_COMPONENTS[interactionType] ?? FullscreenScratchInteraction;
   return <Component letter={letter} soundEnabled={soundEnabled} onComplete={onComplete} />;
 };

@@ -1,17 +1,22 @@
 import "@testing-library/jest-dom/vitest";
 
-// Provide stub for canvas getContext in jsdom for ScratchCardInteraction
-HTMLCanvasElement.prototype.getContext = (() => ({
-  createLinearGradient: () => ({ addColorStop: () => {} }),
-  fillRect: () => {},
-  clearRect: () => {},
-  fillText: () => {},
-  beginPath: () => {},
-  arc: () => {},
-  fill: () => {},
-  getImageData: () => ({ data: new Uint8ClampedArray(64) }),
-  fillStyle: "",
-  font: "",
-  textAlign: "center",
-  globalCompositeOperation: "source-over",
-})) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+// jsdom has no canvas. Provide a 2D context stub where every method is a no-op
+// and the few return-value APIs (gradients, image data) return usable shapes.
+const ctxStub = new Proxy(
+  {
+    createLinearGradient: () => ({ addColorStop: () => {} }),
+    createRadialGradient: () => ({ addColorStop: () => {} }),
+    getImageData: () => ({ data: new Uint8ClampedArray(64) }),
+  } as Record<string | symbol, unknown>,
+  {
+    get(target, prop) {
+      if (prop in target) return target[prop];
+      return () => {};
+    },
+    set(target, prop, value) {
+      target[prop] = value;
+      return true;
+    },
+  }
+);
+HTMLCanvasElement.prototype.getContext = (() => ctxStub) as unknown as typeof HTMLCanvasElement.prototype.getContext;

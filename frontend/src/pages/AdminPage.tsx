@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
@@ -13,6 +13,7 @@ import {
   ShieldAlert,
   Trash2,
 } from "lucide-react";
+import { GameFlowPanel } from "../components/GameFlowPanel";
 import { api, ApiError } from "../api";
 import { AdminLoginCard } from "../components/admin/AdminLoginCard";
 import { EmailPreviewModal } from "../components/admin/EmailPreviewModal";
@@ -50,7 +51,7 @@ export const AdminPage: React.FC = () => {
   const [pName, setPName] = useState("");
   const [pEmail, setPEmail] = useState("");
   const [pLetter, setPLetter] = useState("S");
-  const [pInteraction, setPInteraction] = useState<InteractionType>("scratch_card");
+  const [pInteraction, setPInteraction] = useState<InteractionType>("fullscreen_scratch");
 
   // Swap letters
   const [swapA, setSwapA] = useState("");
@@ -80,6 +81,16 @@ export const AdminPage: React.FC = () => {
   const [previews, setPreviews] = useState<EmailPreviewsResponse | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Refs keep the loaders below stable. Depending on these values directly made
+  // loadDashboard -> setDefaultMap -> new loader -> loadDashboard loop forever,
+  // which kept resetting the Interaction dropdown to the letter's default.
+  const defaultMapRef = useRef(defaultMap);
+  defaultMapRef.current = defaultMap;
+  const editingIdRef = useRef(editingId);
+  editingIdRef.current = editingId;
+  const selectedCampaignIdRef = useRef(selectedCampaignId);
+  selectedCampaignIdRef.current = selectedCampaignId;
+
   const loadCampaignDetail = useCallback(async (id: string) => {
     if (!id) {
       setDetail(null);
@@ -105,13 +116,14 @@ export const AdminPage: React.FC = () => {
     }
     const assigned = res.participants.map((p) => p.letter);
     const nextUnassigned = LETTERS.find((l) => !assigned.includes(l));
-    if (nextUnassigned && !editingId) {
+    if (nextUnassigned && !editingIdRef.current) {
       setPLetter(nextUnassigned);
-      if (defaultMap[nextUnassigned]) {
-        setPInteraction(defaultMap[nextUnassigned]);
+      const def = defaultMapRef.current[nextUnassigned];
+      if (def) {
+        setPInteraction(def);
       }
     }
-  }, [defaultMap, editingId]);
+  }, []);
 
   const loadDashboard = useCallback(async () => {
     const [meta, outlookRes, listRes] = await Promise.all([
@@ -121,15 +133,16 @@ export const AdminPage: React.FC = () => {
     ]);
     setInteractions(meta.interactions);
     setDefaultMap(meta.default_letter_interactions);
+    defaultMapRef.current = meta.default_letter_interactions;
     setOutlook(outlookRes);
     setCampaigns(listRes.campaigns);
 
-    const activeId = selectedCampaignId || listRes.campaigns[0]?.id || "";
+    const activeId = selectedCampaignIdRef.current || listRes.campaigns[0]?.id || "";
     if (activeId) {
       setSelectedCampaignId(activeId);
       await loadCampaignDetail(activeId);
     }
-  }, [loadCampaignDetail, selectedCampaignId]);
+  }, [loadCampaignDetail]);
 
   useEffect(() => {
     api
@@ -344,7 +357,7 @@ export const AdminPage: React.FC = () => {
         <section className="mystery-card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
             <h2 className="font-display" style={{ margin: 0, fontSize: "1.2rem", color: "var(--gold-bright)" }}>
-              Microsoft Outlook Mail
+              {outlook?.provider === "gmail" ? "Gmail Sending" : "Microsoft Outlook Mail"}
             </h2>
             {outlook?.connected ? (
               <span className="badge badge-success">Connected</span>
@@ -355,12 +368,17 @@ export const AdminPage: React.FC = () => {
             )}
           </div>
           <p style={{ color: "var(--muted)", fontSize: "0.88rem", lineHeight: 1.5 }}>
-            {outlook?.connected
+            {outlook?.provider === "gmail"
+              ? outlook.last_error
+                ? outlook.last_error
+                : `Sending as ${outlook.display_name} (${outlook.account_email}) via Gmail.`
+              : outlook?.connected
               ? `Sending as ${outlook.display_name || "Outlook User"} (${outlook.account_email || "authenticated"}) via Microsoft Graph delegated Mail.Send.`
               : !outlook?.configured
                 ? "Set MICROSOFT_CLIENT_ID in backend .env (see docs/OUTLOOK_SETUP.md), then click Connect Outlook."
                 : outlook?.last_error || "Sign in with your Outlook account via Microsoft's login page."}
           </p>
+          {outlook?.provider !== "gmail" && (
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <button
               type="button"
@@ -393,6 +411,7 @@ export const AdminPage: React.FC = () => {
               </button>
             )}
           </div>
+          )}
         </section>
 
         <section className="mystery-card">
@@ -518,6 +537,12 @@ export const AdminPage: React.FC = () => {
               </div>
             </div>
           </section>
+
+          <GameFlowPanel
+            campaignId={detail.campaign.id}
+            outlookConnected={!!outlook?.connected}
+            participantsComplete={detail.readiness.participants_complete}
+          />
 
           {/* Participant Form + Table */}
           <section className="mystery-card" style={{ marginBottom: 20 }}>

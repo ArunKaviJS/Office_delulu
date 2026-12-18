@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import { DoorOpen, Flashlight, RotateCcw, Sparkles, UtensilsCrossed } from "lucide-react";
+import { DoorOpen, Flashlight, Mail, RotateCcw, Sparkles, UtensilsCrossed } from "lucide-react";
 import { api, ApiError } from "../api";
 import { SoundToggle } from "../components/SoundToggle";
 import type { PublicFinalData } from "../types";
@@ -29,6 +29,8 @@ export const FinalPage: React.FC = () => {
   // Motion-only torchlight state for the pitch-black finale
   const [torchPos, setTorchPos] = useState<{ x: number; y: number } | null>(null);
   const [torchActive, setTorchActive] = useState(false);
+  const [stepsState, setStepsState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [stepsError, setStepsError] = useState("");
   const torchTimerRef = useRef<number | null>(null);
 
   // Runaway Non-Veg button state (looks completely normal until cursor nears it)
@@ -270,7 +272,7 @@ export const FinalPage: React.FC = () => {
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          padding: 20,
+          padding: "clamp(110px, 16vh, 150px) 20px clamp(150px, 22vh, 190px)",
           overflow: "hidden",
           cursor: "crosshair",
           userSelect: "none",
@@ -280,8 +282,8 @@ export const FinalPage: React.FC = () => {
         <div
           style={{
             width: "100%",
-            maxWidth: 860,
-            padding: "clamp(28px, 4.5vw, 56px)",
+            maxWidth: 680,
+            padding: "clamp(18px, 3vw, 36px)",
             borderRadius: 20,
             background: "linear-gradient(180deg, #fbf4e2 0%, #efe0be 100%)",
             color: "#221810",
@@ -291,9 +293,9 @@ export const FinalPage: React.FC = () => {
         >
           <div
             style={{
-              width: 60,
-              height: 60,
-              margin: "0 auto 18px",
+              width: 40,
+              height: 40,
+              margin: "0 auto 10px",
               borderRadius: "50%",
               background: "radial-gradient(circle at 30% 30%, #b92b34, #6e1219)",
               border: "2px solid #d4af37",
@@ -312,8 +314,8 @@ export const FinalPage: React.FC = () => {
           <h1
             className="font-display"
             style={{
-              margin: "0 0 20px",
-              fontSize: "clamp(1.65rem, 4vw, 2.45rem)",
+              margin: "0 0 10px",
+              fontSize: "clamp(1.35rem, 3.2vw, 1.9rem)",
               color: "#7e1922",
             }}
           >
@@ -322,8 +324,8 @@ export const FinalPage: React.FC = () => {
 
           <div
             style={{
-              fontSize: "clamp(1.12rem, 2.2vw, 1.4rem)",
-              lineHeight: 1.8,
+              fontSize: "clamp(1rem, 1.9vw, 1.2rem)",
+              lineHeight: 1.55,
               whiteSpace: "pre-wrap",
               color: "#2b2117",
               fontWeight: 500,
@@ -331,6 +333,141 @@ export const FinalPage: React.FC = () => {
           >
             {data.message}
           </div>
+          <div
+            style={{
+              marginTop: 14,
+              padding: "10px 14px",
+              borderRadius: 14,
+              background: "rgba(126, 25, 34, 0.08)",
+              border: "1px dashed #c9a13b",
+              fontSize: "clamp(0.92rem, 1.7vw, 1.05rem)",
+              lineHeight: 1.55,
+              color: "#3a2a1a",
+            }}
+          >
+            {data.gift_hidden ? (
+              <>
+                The code and PIN were shown <b>only once</b> and are now hidden. Use the ones you saved. You can still
+                get the steps by email with the button below.
+              </>
+            ) : (
+              <>
+                Shine your torch around the edges of this screen. You will find a <b>16-digit code</b> and a{" "}
+                <b>6-digit PIN</b> - that is your surprise!
+                <div
+                  role="alert"
+                  style={{
+                    margin: "10px 0",
+                    padding: "8px 12px",
+                    borderRadius: 10,
+                    background: "#7e1922",
+                    color: "#fff4d6",
+                    fontWeight: 700,
+                  }}
+                >
+                  ⚠ ONE-TIME VIEW ONLY. Write both down carefully in your phone and double-check every digit. After you tap
+                  the button below, the code and PIN disappear forever - don't miss it!
+                </div>
+                When both are saved, tap the button at the bottom to get the steps by email.
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Hidden gift card code and PIN in opposite corners - visible only under the torch */}
+        {data.gift_code && (
+          <div
+            data-testid="gift-code"
+            style={{
+              position: "fixed",
+              left: "clamp(14px, 3vw, 40px)",
+              top: "clamp(62px, 8vh, 80px)",
+              zIndex: 61,
+              color: "#ffe9a8",
+              fontFamily: "ui-monospace, Consolas, monospace",
+              textAlign: "left",
+              textShadow: "0 0 12px rgba(255, 215, 90, 0.9)",
+            }}
+          >
+            <div style={{ fontSize: "0.8rem", letterSpacing: "0.2em" }}>CODE</div>
+            <div style={{ fontSize: "clamp(1.05rem, 2.6vw, 1.6rem)", fontWeight: 800, letterSpacing: "0.08em" }}>
+              {data.gift_code}
+            </div>
+          </div>
+        )}
+        {data.gift_pin && (
+          <div
+            data-testid="gift-pin"
+            style={{
+              position: "fixed",
+              right: "clamp(14px, 3vw, 40px)",
+              bottom: "clamp(84px, 11vh, 110px)",
+              zIndex: 61,
+              color: "#ffe9a8",
+              fontFamily: "ui-monospace, Consolas, monospace",
+              textAlign: "right",
+              textShadow: "0 0 12px rgba(255, 215, 90, 0.9)",
+            }}
+          >
+            <div style={{ fontSize: "0.8rem", letterSpacing: "0.2em" }}>PIN</div>
+            <div style={{ fontSize: "clamp(1.05rem, 2.6vw, 1.6rem)", fontWeight: 800, letterSpacing: "0.12em" }}>
+              {data.gift_pin}
+            </div>
+          </div>
+        )}
+
+        {/* Bottom button: mails the District steps (above the darkness, always visible) */}
+        <div
+          style={{
+            position: "fixed",
+            left: 16,
+            right: 16,
+            bottom: 18,
+            zIndex: 65,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 6,
+          }}
+        >
+          <button
+            type="button"
+            className="btn btn-gold"
+            disabled={stepsState === "sending"}
+            onClick={async () => {
+              if (
+                !data.gift_hidden &&
+                (data.gift_code || data.gift_pin) &&
+                !window.confirm(
+                  "Did you save the 16-digit code AND the 6-digit PIN in your phone?\n\nAfter this they will be hidden forever."
+                )
+              )
+                return;
+              setStepsState("sending");
+              setStepsError("");
+              try {
+                await api.sendFinalSteps(token);
+                setStepsState("sent");
+                setData((d) => (d ? { ...d, gift_code: null, gift_pin: null, gift_hidden: true } : d));
+              } catch (err) {
+                setStepsState("error");
+                setStepsError(err instanceof ApiError ? err.message : "Could not send. Try again.");
+              }
+            }}
+          >
+            <Mail size={16} />
+            {stepsState === "sending" ? "Sending..." : stepsState === "sent" ? "Send the steps again" : data.gift_hidden ? "Email me the steps" : "I saved them - email me the steps"}
+          </button>
+          {stepsState === "sent" && (
+            <span role="status" style={{ color: "#bff0c8", fontSize: "0.88rem", background: "rgba(0,0,0,0.6)", padding: "4px 10px", borderRadius: 8 }}>
+              Sent as a new mail! Check your Inbox (and Junk / Spam).
+            </span>
+          )}
+          {stepsState === "error" && (
+            <span role="alert" style={{ color: "#ffb4b4", fontSize: "0.88rem", background: "rgba(0,0,0,0.6)", padding: "4px 10px", borderRadius: 8 }}>
+              {stepsError}
+            </span>
+          )}
         </div>
 
         {/* Pitch-Black Darkness Overlay with Moving Torch Spotlight */}

@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
 
-from app.models import PublicFinalResponse, PublicParticipantResponse
+from app.models import (
+    PublicFinalResponse,
+    PublicParticipantResponse,
+    PublicUnlockResponse,
+    UnlockNameRequest,
+    UnlockWordRequest,
+)
 from app.rate_limit import limit_requests
 from app.services import SecretSantaService
 
@@ -63,3 +69,38 @@ def get_final_experience(token: str, service: SecretSantaService = Depends(get_s
 )
 def reveal_final_experience(token: str, service: SecretSantaService = Depends(get_service)):
     return service.reveal_public_final(token)
+
+
+@router.post(
+    "/final/{token}/steps",
+    dependencies=[Depends(limit_requests("public_final_steps", 5, 300))],
+)
+def send_final_steps(token: str, service: SecretSantaService = Depends(get_service)):
+    return service.send_final_gift_steps(token)
+
+
+@router.get(
+    "/unlock/{token}",
+    response_model=PublicUnlockResponse,
+    dependencies=[Depends(limit_requests("public_unlock", 60, 60))],
+)
+def get_unlock(token: str, service: SecretSantaService = Depends(get_service)):
+    return service.get_public_unlock(token)
+
+
+@router.post(
+    "/unlock/{token}/word",
+    response_model=PublicUnlockResponse,
+    dependencies=[Depends(limit_requests("public_unlock_word", 20, 60))],
+)
+def unlock_word(token: str, req: UnlockWordRequest, service: SecretSantaService = Depends(get_service)):
+    return service.submit_unlock_word(token, req.word)
+
+
+@router.post(
+    "/unlock/{token}/name",
+    response_model=PublicUnlockResponse,
+    dependencies=[Depends(limit_requests("public_unlock_name", 15, 60))],
+)
+def unlock_name(token: str, req: UnlockNameRequest, service: SecretSantaService = Depends(get_service)):
+    return service.submit_unlock_name(token, req.word, req.name)

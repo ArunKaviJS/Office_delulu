@@ -58,6 +58,20 @@ Use this document to resume work in a new chat or deploy/maintain the project wi
 
 ---
 
+## 3b. Retro Arcade Layer (added on `test-3-members`)
+
+The core flow above is unchanged. On top of it:
+
+- **4 new selectable interactions** (pick them per participant in `/admin`; the backend `INTERACTION_CATALOG` feeds the dropdown):
+  - `retro_terminal`: 1985 green-screen "North Pole Mainframe". Real commands (`help`, `ls -a`, `cat`, `decrypt`, `sudo`, `fortune`…), ↑/↓ history, Tab completion. Password `hohoho` (hinted in `readme.txt`).
+  - `pixel_snake`: "Reindeer Sleigh Run", a snake-genre game. 5 ornaments light up a hidden 5×7 pixel letter. Arrows/WASD/swipe/on-screen D-pad.
+  - `ice_breaker`: "Ice Wall Breaker", a brick breaker. Clear the ice covering a golden letter; falling gifts widen the paddle.
+  - `jingle_memory`: "Jingle Bell Memory", a watch-and-repeat game with 4 bells and 3 rounds (keys 1–4).
+  - Each one keeps an accessible one-click completion button, the same as the original 8.
+- **Shared tech**: canvas particle snow with pointer wind and depth parallax (`SnowBackdrop.tsx`), physics confetti on completion (`ConfettiBurst.tsx`), 8-bit chiptune synth with an LFSR noise channel (`utils/sound.ts` → `playChip`/`playTone`), Vibration API haptics (`utils/haptics.ts`), bitmap font (`utils/pixelFont.ts`), CRT cabinet frame (`interactions/retro/RetroCabinet.tsx`).
+- **Easter eggs**: Konami code (↑↑↓↓←→←→BA), or tapping the "Private Festive Clue" badge 7 times, toggles a site-wide **8-BIT MODE** (`utils/retroMode.ts`, saved in localStorage). A DevTools console greeting hints at it, and so does the terminal's `.secret` file.
+- Not yet synced to `main`.
+
 ## 4. Directory & Key File Map
 
 ```text
