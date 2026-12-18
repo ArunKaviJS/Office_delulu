@@ -365,8 +365,7 @@ export const FinalPage: React.FC = () => {
                     fontWeight: 700,
                   }}
                 >
-                  ⚠ ONE-TIME VIEW ONLY. Write both down carefully in your phone and double-check every digit. After you tap
-                  the button below, the code and PIN disappear forever - don't miss it!
+                  ⚠ Write both down carefully in your phone and double-check every digit.
                 </div>
                 When both are saved, tap the button at the bottom to get the steps by email.
               </>
@@ -435,20 +434,11 @@ export const FinalPage: React.FC = () => {
             className="btn btn-gold"
             disabled={stepsState === "sending"}
             onClick={async () => {
-              if (
-                !data.gift_hidden &&
-                (data.gift_code || data.gift_pin) &&
-                !window.confirm(
-                  "Did you save the 16-digit code AND the 6-digit PIN in your phone?\n\nAfter this they will be hidden forever."
-                )
-              )
-                return;
               setStepsState("sending");
               setStepsError("");
               try {
                 await api.sendFinalSteps(token);
                 setStepsState("sent");
-                setData((d) => (d ? { ...d, gift_code: null, gift_pin: null, gift_hidden: true } : d));
               } catch (err) {
                 setStepsState("error");
                 setStepsError(err instanceof ApiError ? err.message : "Could not send. Try again.");

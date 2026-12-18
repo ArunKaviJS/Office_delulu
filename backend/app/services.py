@@ -992,8 +992,6 @@ class SecretSantaService:
     def _gift_public(self, camp: Dict[str, Any]) -> Dict[str, Any]:
         g = self._gift(camp)
         # One-time view: once they confirm they saved it, the code and PIN are never shown again.
-        if (camp.get("gift") or {}).get("saved_at"):
-            return {"gift_code": None, "gift_pin": None, "has_steps": True, "gift_hidden": True}
         return {"gift_code": g["code"] or None, "gift_pin": g["pin"] or None, "has_steps": True, "gift_hidden": False}
 
     def send_final_gift_steps(self, raw_token: str) -> Dict[str, Any]:

@@ -187,9 +187,13 @@ def test_gift_code_pin_on_final_page_and_steps_mail(app_client, mail_recorder):
     body = msg["body"]["content"]
     assert "Claim Gift Card" in body and "https://www.district.in/x" in body and "Pay Bill" in body
     assert "1234567812345678" not in body
-    # one-time view: hidden after they confirm
+    # code and PIN stay saved and visible until the admin changes them
     again = app_client.get(f"/api/final/{ftok}").json()
-    assert again["gift_code"] is None and again["gift_hidden"] is True
+    assert again["gift_code"] == "1234567812345678" and again["gift_hidden"] is False
+    app_client.post(f"/api/admin/campaigns/{cid}/links/renew", headers={"X-CSRF-Token": csrf})
+    admin = app_client.get(f"/api/admin/campaigns/{cid}/unlock").json()
+    assert admin["gift_code"] == "1234567812345678" and admin["gift_pin"] == "654321"
+    assert admin["district_link"] == "https://www.district.in/x"
     # a second click is a brand-new mail with a different subject
     app_client.post(f"/api/final/{ftok}/steps")
     assert mail_recorder["calls"][-1].payload["message"]["subject"].startswith("Your surprise")
