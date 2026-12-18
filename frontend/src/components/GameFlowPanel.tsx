@@ -19,7 +19,8 @@ export const GameFlowPanel: React.FC<{
   campaignId: string;
   outlookConnected: boolean;
   participantsComplete?: boolean;
-}> = ({ campaignId, outlookConnected, participantsComplete = true }) => {
+  participantCount?: number;
+}> = ({ campaignId, outlookConnected, participantsComplete = true, participantCount }) => {
   const [info, setInfo] = useState<UnlockAdminInfo | null>(null);
   const [step, setStep] = useState<StepId>("alert_1");
   const [proof, setProof] = useState("");
@@ -71,6 +72,15 @@ export const GameFlowPanel: React.FC<{
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Keep "Send to all N" in step with the participant list as people are added or removed.
+  useEffect(() => {
+    if (participantCount === undefined) return;
+    api
+      .getUnlockAdmin(campaignId)
+      .then((res) => setInfo((prev) => (prev ? { ...prev, recipient_count: res.recipient_count } : res)))
+      .catch(() => undefined);
+  }, [participantCount, campaignId]);
 
   // Fill the editor with the saved (or default) text when the step changes.
   useEffect(() => {

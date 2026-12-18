@@ -542,6 +542,7 @@ export const AdminPage: React.FC = () => {
             campaignId={detail.campaign.id}
             outlookConnected={!!outlook?.connected}
             participantsComplete={detail.readiness.participants_complete}
+            participantCount={detail.participants.length}
           />
 
           {/* Participant Form + Table */}
