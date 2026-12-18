@@ -174,8 +174,8 @@ export const UnlockPage: React.FC = () => {
             <p style={{ color: "var(--ivory)", lineHeight: 1.6, fontSize: "1.05rem" }}>
               {state.message || "The final link has been sent."}
             </p>
-            <p className="unlock-call">📞 Call them now: "Check your Inbox and Junk / Spam!"</p>
-            <p className="unlock-call">💻 Tell them: "Open the final link on a laptop, not on a phone!"</p>
+            <p className="unlock-call">📞 Call him now: "Check your Inbox and Junk / Spam!"</p>
+            <p className="unlock-call">💻 Tell him: "Open the final link on a laptop, not on a phone!"</p>
           </div>
         )}
 

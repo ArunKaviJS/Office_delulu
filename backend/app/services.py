@@ -1340,12 +1340,18 @@ class SecretSantaService:
             raise HTTPException(status_code=404, detail="This link is invalid.")
         return camp
 
+    def _one_name(self, camp: Dict[str, Any]) -> str:
+        name = (camp.get("unlock") or {}).get("answer_name") or self._resolve_senior_qa_recipient(camp)["name"] or ""
+        name = name.strip().split()[0] if name.strip() else "the one"
+        return name[:1].upper() + name[1:]
+
     def get_public_unlock(self, raw_token: str) -> PublicUnlockResponse:
         camp = self._resolve_unlock_campaign(raw_token)
         if (camp.get("unlock") or {}).get("final_sent_at"):
             return PublicUnlockResponse(
                 stage="done",
-                message="The final link has already been sent. Call the one and tell them to check Inbox and Junk / Spam.",
+                message=f"The final link has already been sent to {self._one_name(camp)}. "
+                f"Call {self._one_name(camp)} and tell him to check Inbox and Junk / Spam.",
             )
         return PublicUnlockResponse(stage="word")
 
@@ -1390,7 +1396,8 @@ class SecretSantaService:
         self.repo.update_campaign(camp["_id"], {"unlock": unlock})
         return PublicUnlockResponse(
             stage="done",
-            message="Correct! The final link has been sent. Call them now and tell them to check Inbox and Junk / Spam.",
+            message=f"Correct! The final link has been sent to {self._one_name(camp)}. "
+            f"Call {self._one_name(camp)} and tell him to check Inbox and Junk / Spam.",
         )
 
     # --- Serialization Helpers ---
