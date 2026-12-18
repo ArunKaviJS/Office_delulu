@@ -709,6 +709,13 @@ class SecretSantaService:
         sqa = dict(camp.get("senior_qa") or {})
         raw_final = self._decrypt_token(sqa.get("encrypted_token"))
         if not raw_final:
+            # Missing or unreadable (e.g. encryption key changed): issue a fresh final link.
+            raw_final = self.crypto.generate_token()
+            sqa["token_hash"] = self.crypto.hash_token(raw_final)
+            sqa["encrypted_token"] = self.crypto.encrypt_secret(raw_final)
+            sqa["token_status"] = "active"
+            camp = self.repo.update_campaign(camp["_id"], {"senior_qa": sqa})
+        if not raw_final:
             raise HTTPException(
                 status_code=400,
                 detail="Senior QA link token is unavailable. Regenerate the final link first.",
