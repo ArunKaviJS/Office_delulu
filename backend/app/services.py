@@ -1341,7 +1341,9 @@ class SecretSantaService:
         return camp
 
     def _one_name(self, camp: Dict[str, Any]) -> str:
-        name = (camp.get("unlock") or {}).get("answer_name") or self._resolve_senior_qa_recipient(camp)["name"] or ""
+        name = self._resolve_senior_qa_recipient(camp)["name"] or ""
+        if not name.strip() or name.strip().lower() == "senior qa":
+            name = (camp.get("unlock") or {}).get("answer_name") or ""
         name = name.strip().split()[0] if name.strip() else "the one"
         return name[:1].upper() + name[1:]
 
