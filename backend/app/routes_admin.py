@@ -253,6 +253,15 @@ def update_participant_token(
     )
 
 
+@router.post("/api/admin/campaigns/{campaign_id}/links/renew")
+def renew_all_links(
+    campaign_id: str,
+    _admin=Depends(require_admin_write),
+    service: SecretSantaService = Depends(get_service),
+):
+    return service.renew_all_links(campaign_id)
+
+
 @router.patch("/api/admin/campaigns/{campaign_id}/senior-qa/token")
 def update_senior_qa_token(
     campaign_id: str,

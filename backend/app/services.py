@@ -391,6 +391,33 @@ class SecretSantaService:
         updated = self.repo.update_participant(participant_id, updates)
         return {"participant": self._serialize_participant_admin(updated)}
 
+    def renew_all_links(self, campaign_id: str) -> Dict[str, Any]:
+        """Issue new letter links, a new unlock link and a new final link. Old links stop working."""
+        camp = self.repo.get_campaign(campaign_id)
+        if not camp:
+            raise HTTPException(status_code=404, detail="Campaign not found.")
+        participants = self.repo.list_participants(campaign_id)
+        for p in participants:
+            raw = self.crypto.generate_token()
+            self.repo.update_participant(
+                p["_id"],
+                {
+                    "token_hash": self.crypto.hash_token(raw),
+                    "encrypted_token": self.crypto.encrypt_secret(raw),
+                    "token_status": "active",
+                    "completed": False,
+                    "completed_at": None,
+                },
+            )
+        camp = self._ensure_unlock(camp, regenerate=True)
+        sqa = dict(camp.get("senior_qa") or {})
+        raw_final = self.crypto.generate_token()
+        sqa["token_hash"] = self.crypto.hash_token(raw_final)
+        sqa["encrypted_token"] = self.crypto.encrypt_secret(raw_final)
+        sqa["token_status"] = "active"
+        self.repo.update_campaign(camp["_id"], {"senior_qa": sqa})
+        return {"renewed_letter_links": len(participants), "renewed_unlock_link": True, "renewed_final_link": True}
+
     def update_senior_qa_token(
         self, campaign_id: str, req: TokenControlRequest, regenerate: bool = False
     ) -> Dict[str, Any]:

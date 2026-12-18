@@ -296,6 +296,12 @@ export const api = {
       `/api/admin/campaigns/${encodeURIComponent(campaignId)}/unlock`
     );
   },
+  renewAllLinks(campaignId: string) {
+    return requestJson<{ renewed_letter_links: number; renewed_unlock_link: boolean; renewed_final_link: boolean }>(
+      `/api/admin/campaigns/${encodeURIComponent(campaignId)}/links/renew`,
+      { method: "POST", includeCsrf: true }
+    );
+  },
   previewFinalMails(campaignId: string) {
     return requestJson<import("./types").FinalMailsPreview>(
       `/api/admin/campaigns/${encodeURIComponent(campaignId)}/final-mails/preview`

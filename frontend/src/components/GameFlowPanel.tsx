@@ -142,6 +142,25 @@ export const GameFlowPanel: React.FC<{
     });
   };
 
+  const renewAllLinks = () => {
+    if (
+      !window.confirm(
+        "Make NEW links for everyone?\n\nEvery letter link, the unlock link and the final link already sent will STOP working. " +
+          "No mail is sent now - send the letter links afterwards so players get the new ones."
+      )
+    )
+      return;
+    void run(async () => {
+      const res = await api.renewAllLinks(campaignId);
+      setInfo(await api.getUnlockAdmin(campaignId));
+      setSentSteps((s) => ({ ...s, letters: false }));
+      setNote({
+        ok: true,
+        text: `New links made: ${res.renewed_letter_links} letter links, the unlock link and the final link. All old links stopped working. Now send the letter links.`,
+      });
+    });
+  };
+
   const sendLetters = (force: boolean) => {
     const question = force
       ? "Send the letter link AGAIN to everyone, including people who already got it?"
@@ -312,6 +331,15 @@ export const GameFlowPanel: React.FC<{
               title="Sends again even to people who already got their link"
             >
               <RefreshCw size={15} /> Resend to everyone
+            </button>{" "}
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={busy}
+              onClick={renewAllLinks}
+              title="Old letter, unlock and final links stop working. Sends no mail."
+            >
+              <RefreshCw size={15} /> New links for everyone
             </button>
           </div>
           {!participantsComplete && (

@@ -195,3 +195,29 @@ def test_gift_code_pin_on_final_page_and_steps_mail(app_client, mail_recorder):
     assert mail_recorder["calls"][-1].payload["message"]["subject"].startswith("Your surprise")
     prev = app_client.get(f"/api/admin/campaigns/{cid}/final-mails/preview").json()
     assert "Claim Gift Card" in prev["steps"]["html_body"] and "/final/" in prev["final"]["html_body"]
+
+
+def test_renew_all_links_kills_old_links(app_client, mail_recorder):
+    csrf, cid = _setup(app_client)
+    app_client.post(
+        f"/api/admin/campaigns/{cid}/send",
+        headers={"X-CSRF-Token": csrf},
+        json={"confirm_send": True, "force_resend": False},
+    )
+    import re
+
+    html = str(mail_recorder["calls"][-1].payload)
+    old_letter = re.search(r"/p/([A-Za-z0-9_-]{20,})", html).group(1)
+    old_unlock = app_client.get(f"/api/admin/campaigns/{cid}/unlock").json()["link"].rsplit("/", 1)[1]
+    assert app_client.get(f"/api/p/{old_letter}").status_code == 200
+    assert app_client.get(f"/api/unlock/{old_unlock}").status_code == 200
+
+    res = app_client.post(f"/api/admin/campaigns/{cid}/links/renew", headers={"X-CSRF-Token": csrf})
+    assert res.status_code == 200
+    assert res.json()["renewed_letter_links"] == N
+
+    assert app_client.get(f"/api/p/{old_letter}").status_code != 200
+    assert app_client.get(f"/api/unlock/{old_unlock}").status_code != 200
+    new_unlock = app_client.get(f"/api/admin/campaigns/{cid}/unlock").json()["link"].rsplit("/", 1)[1]
+    assert new_unlock != old_unlock
+    assert app_client.get(f"/api/unlock/{new_unlock}").status_code == 200
