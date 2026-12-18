@@ -29,7 +29,7 @@ def default_email_templates() -> EmailTemplateConfig:
             "(link 2 below). Any one of you is enough - everyone got the same unlock link.</li>"
             "<li><b>Task 4 - Type the word.</b> On the unlock page, type the combined word.</li>"
             "<li><b>Task 5 - Type the name.</b> Then type the <b>name of the person who owns that word</b>. "
-            "The final link is sent to them immediately - call them and tell them to check Inbox and Junk / Spam.</li>"
+            "The final link is sent to them immediately - call them and tell them to check Inbox and Junk / Spam, and to <b>open the final link on a laptop, not on a phone</b>.</li>"
             "</ol>"
             "<p><b>Link 1 - your letter (only for you):</b><br/>"
             "<a href='{{link}}' style='color:#b91c1c;font-weight:bold;'>Open my letter</a><br/>"
@@ -51,7 +51,7 @@ def default_email_templates() -> EmailTemplateConfig:
             "3. Choose one person: decide who opens the unlock link (link 2). Any one of you is enough.\n"
             "4. Type the word: on the unlock page, type the combined word.\n"
             "5. Type the name: then type the name of the person who owns that word. The final link is sent "
-            "to them immediately - call them and tell them to check Inbox and Junk / Spam.\n\n"
+            "to them immediately - call them and tell them to check Inbox and Junk / Spam, and to open the final link on a laptop, not on a phone.\n\n"
             "Link 1 - your letter (only for you):\n{{link}}\n\n"
             "Link 2 - unlock link (only ONE person opens it):\n{{unlock_link}}\n\n- Ragasiya Santa"
         ),
@@ -69,6 +69,10 @@ def default_email_templates() -> EmailTemplateConfig:
             "This mail was sent the moment they typed your name.</p>"
             "<p style='line-height:1.6;color:#e4dfd3;'>"
             "Open the link below <strong>right now, together with the team</strong>.</p>"
+            "<p style='line-height:1.6;color:#f8f4e8;background:#3a1218;border:1px solid #b91c1c;"
+            "padding:12px 14px;border-radius:8px;'>"
+            "&#128187; <strong>Open this link on a laptop, not on a phone.</strong> "
+            "The final screen is made for a big screen.</p>"
             "<p style='margin:28px 0;text-align:center;'>"
             "<a href='{{link}}' style='background:#143d2b;color:#f5e6b8;text-decoration:none;"
             "padding:14px 28px;border-radius:8px;font-weight:bold;border:1px solid #d4af37;"
@@ -83,6 +87,7 @@ def default_email_templates() -> EmailTemplateConfig:
             "The team has found the hidden word and chose you. "
             "This mail was sent the moment they typed your name.\n\n"
             "Open the link below right now, together with the team.\n\n"
+            "IMPORTANT: open this link on a laptop, not on a phone. The final screen is made for a big screen.\n\n"
             "Final link:\n{{link}}\n"
         ),
     )
@@ -202,7 +207,9 @@ def render_gift_steps_email(*, name: str, district_link: str, sent_label: str = 
             "Open the District app and tap the <b>Profile</b> icon in the top-right corner.",
             "Scroll down to <b>Payments</b> and select <b>Claim Gift Card</b>.",
             "Enter the <b>16-digit card code</b> and <b>6-digit PIN</b> (the ones you saved from the final screen) "
-            "to add the funds to your District Money balance.",
+            "to add the funds to your District Money balance. "
+            "(If you opened the District link from Step 0, the 16-digit code is already filled in - "
+            "just enter the 6-digit PIN.)",
         ]),
         ("Step 2: Book the Table", [
             "<b>Booking under their account:</b> if you book the table on their District account, the active "
